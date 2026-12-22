@@ -1,0 +1,73 @@
+{
+  "noteDate": "2027-01-06",
+  "summary": "quick voice note while I'm driving. 7 action items found.",
+  "project": null,
+  "items": [
+    {
+      "task": "Send a new one, probably tomorrow morning before work",
+      "owner": "me",
+      "dueDate": "2027-01-07",
+      "dueText": "tomorrow",
+      "priority": "high",
+      "evidence": "the call with the bank went okay I think, they want the proof of address again, the one I sent was older than three months so I need to send a new one, probably tomorrow morning before work",
+      "flags": []
+    },
+    {
+      "task": "Book the restaurant this week because last year everything was full",
+      "owner": "me",
+      "dueDate": "2027-01-15",
+      "dueText": "the 15th",
+      "priority": "medium",
+      "evidence": "Mom's birthday is on the 15th, I should book the restaurant this week because last year everything was full",
+      "flags": []
+    },
+    {
+      "task": "Call the dealership, maybe",
+      "owner": "me",
+      "dueDate": "2027-01-11",
+      "dueText": "Monday",
+      "priority": "medium",
+      "evidence": "need to sort out the car service, the light came on again, I'll call the dealership, maybe Monday",
+      "flags": []
+    },
+    {
+      "task": "Review her CV, she said no rush but I don't want to forget it",
+      "owner": "me",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "low",
+      "evidence": "Fiona asked if I can review her CV, she said no rush but I don't want to forget it",
+      "flags": []
+    },
+    {
+      "task": "Go, let's say three times this week, that's not really a task I guess",
+      "owner": "me",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "medium",
+      "evidence": "the gym thing, I keep saying I'll go, let's say three times this week, that's not really a task I guess",
+      "flags": []
+    },
+    {
+      "task": "Pay the internet bill, it's due",
+      "owner": null,
+      "dueDate": "2027-01-10",
+      "dueText": "the 10th",
+      "priority": "medium",
+      "evidence": "pay the internet bill, it's due on the 10th",
+      "flags": []
+    },
+    {
+      "task": "Look at moving to a cheaper phone contract, not urgent",
+      "owner": "me",
+      "dueDate": null,
+      "dueText": "soon",
+      "priority": "low",
+      "evidence": "soon I need to look at moving to a cheaper phone contract, not urgent",
+      "flags": [
+        "date-ambiguous"
+      ]
+    }
+  ],
+  "source": "rules"
+}

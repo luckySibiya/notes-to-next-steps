@@ -1,0 +1,62 @@
+{
+  "noteDate": "2027-01-04",
+  "summary": "Present: Lucky, Thabo, Naledi, Sipho (client side). Recap: last sprint shipped the driver sign-up flow. 6 action items found.",
+  "project": null,
+  "items": [
+    {
+      "task": "Fix the Android payment crash",
+      "owner": "Thabo",
+      "dueDate": "2027-01-06",
+      "dueText": "by Wednesday",
+      "priority": "high",
+      "evidence": "Thabo to fix the Android payment crash by Wednesday.",
+      "flags": []
+    },
+    {
+      "task": "Write the migration plan for push notifications before Thursday's check-in",
+      "owner": "Naledi",
+      "dueDate": "2027-01-07",
+      "dueText": "before Thursday",
+      "priority": "medium",
+      "evidence": "Naledi will write the migration plan for push notifications before Thursday's check-in.",
+      "flags": []
+    },
+    {
+      "task": "Send us the new brand colours and the app store screenshots",
+      "owner": "Sipho",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "medium",
+      "evidence": "Sipho needs to send us the new brand colours and the app store screenshots.",
+      "flags": []
+    },
+    {
+      "task": "Update the API docs for the new delivery-status endpoint",
+      "owner": "me",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "medium",
+      "evidence": "I'll update the API docs for the new delivery-status endpoint.",
+      "flags": []
+    },
+    {
+      "task": "Someone has to renew the SSL certificate on the staging server, it expires",
+      "owner": null,
+      "dueDate": "2027-01-12",
+      "dueText": "12 January",
+      "priority": "medium",
+      "evidence": "Someone has to renew the SSL certificate on the staging server, it expires on 12 January.",
+      "flags": []
+    },
+    {
+      "task": "Book a demo with the client",
+      "owner": null,
+      "dueDate": "2027-01-12",
+      "dueText": "next Tuesday",
+      "priority": "medium",
+      "evidence": "Book a demo with the client for next Tuesday.",
+      "flags": []
+    }
+  ],
+  "source": "rules"
+}

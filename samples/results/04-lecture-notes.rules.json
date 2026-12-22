@@ -1,0 +1,17 @@
+{
+  "noteDate": "2027-02-10",
+  "summary": "Traditional costing spreads overheads using one driver, usually direct labour hours. This distorts product costs when products use support activities very differently. 1 action item found.",
+  "project": null,
+  "items": [
+    {
+      "task": "Submit on the portal",
+      "owner": null,
+      "dueDate": "2027-02-24",
+      "dueText": "24 Feb",
+      "priority": "medium",
+      "evidence": "Submit on the portal by 24 Feb.",
+      "flags": []
+    }
+  ],
+  "source": "rules"
+}

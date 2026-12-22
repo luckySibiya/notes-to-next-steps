@@ -1,0 +1,62 @@
+{
+  "noteDate": "2026-12-28",
+  "summary": "the year-end function is happening 🎉 date is Saturday 9 January at Peterskraal. we need a venue deposit, food, music and transport sorted. 6 action items found.",
+  "project": null,
+  "items": [
+    {
+      "task": "Handle the DJ, will confirm with him",
+      "owner": "Bongani",
+      "dueDate": "2026-12-30",
+      "dueText": "by Wednesday",
+      "priority": "high",
+      "evidence": "I can handle the DJ, will confirm with him by Wednesday",
+      "flags": []
+    },
+    {
+      "task": "Do the transport: a taxi for about 20 people",
+      "owner": "me",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "medium",
+      "evidence": "Lucky can you do the transport? a taxi for about 20 people",
+      "flags": []
+    },
+    {
+      "task": "Get 2 quotes and share them here",
+      "owner": "me",
+      "dueDate": "2027-01-03",
+      "dueText": "the 3rd",
+      "priority": "medium",
+      "evidence": "yes no problem, I'll get 2 quotes and share them here before the 3rd",
+      "flags": []
+    },
+    {
+      "task": "Call Mama Dlamini for the catering quote, she was good at the wedding",
+      "owner": "Mpho",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "medium",
+      "evidence": "Mpho please call Mama Dlamini for the catering quote, she was good at the wedding",
+      "flags": []
+    },
+    {
+      "task": "EVERYONE must pay their R350 contribution by 2 January, no excuses this year",
+      "owner": null,
+      "dueDate": "2027-01-02",
+      "dueText": "2 January",
+      "priority": "high",
+      "evidence": "EVERYONE must pay their R350 contribution by 2 January, no excuses this year",
+      "flags": []
+    },
+    {
+      "task": "Send the account details",
+      "owner": "Zanele",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "high",
+      "evidence": "someone must pay the venue deposit of R1500, I'll send the account details",
+      "flags": []
+    }
+  ],
+  "source": "rules"
+}
