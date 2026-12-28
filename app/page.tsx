@@ -344,7 +344,7 @@ export default function Home() {
       </nav>
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} tabIndex={-1}>
-        {tab === "today" && <TodayView state={state} today={today} noteById={noteById} onToggle={toggleDone} onUpdate={updateItem} goAdd={() => setTab("add")} />}
+        {tab === "today" && <TodayView state={state} today={today} noteById={noteById} onToggle={toggleDone} onUpdate={updateItem} goAdd={() => setTab("add")} goNotes={() => setTab("notes")} />}
         {tab === "add" && (
           <AddView
             state={state}
@@ -385,10 +385,10 @@ export default function Home() {
 /* ---------- Today ---------- */
 
 function TodayView({
-  state, today, noteById, onToggle, onUpdate, goAdd,
+  state, today, noteById, onToggle, onUpdate, goAdd, goNotes,
 }: {
   state: AppState; today: string; noteById: Map<string, Note>;
-  onToggle: (i: ActionItem) => void; onUpdate: (id: string, p: Partial<ActionItem>) => void; goAdd: () => void;
+  onToggle: (i: ActionItem) => void; onUpdate: (id: string, p: Partial<ActionItem>) => void; goAdd: () => void; goNotes: () => void;
 }) {
   const plan = planDay(state.items, today);
   const open = state.items.filter((i) => i.status === "open");
@@ -397,11 +397,21 @@ function TodayView({
   const doneThisWeek = state.items.filter((i) => i.status === "done" && i.completedAt && Date.now() - Date.parse(i.completedAt) < 7 * 86_400_000).length;
 
   if (!state.items.length) {
+    // Two different situations, and telling someone to "add your first notes"
+    // when they have just added one reads as though it was lost.
+    const noteCount = state.notes.length;
     return (
       <div className="panel">
-        <h2>Nothing here yet</h2>
-        <p className="empty">Add your first notes and your plan for the day will appear here.</p>
-        <button className="primary" onClick={goAdd}>Add notes</button>
+        <h2>{noteCount ? "No action items yet" : "Nothing here yet"}</h2>
+        <p className="empty">
+          {noteCount
+            ? `Your ${noteCount === 1 ? "note is" : `${noteCount} notes are`} saved — ${noteCount === 1 ? "it" : "they"} just didn't contain anything to do. Today's plan fills up as soon as a note has a task in it.`
+            : "Add your first notes and your plan for the day will appear here."}
+        </p>
+        <div className="actions">
+          <button className="primary" onClick={goAdd}>Add notes</button>
+          {noteCount > 0 && <button className="link" onClick={goNotes}>See saved notes</button>}
+        </div>
       </div>
     );
   }
