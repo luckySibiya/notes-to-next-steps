@@ -280,7 +280,7 @@ export default function Home() {
       <header className="top">
         <div className="masthead">
           <h1>
-            Notes <span className="to" aria-hidden="true">&rarr;</span><span className="sr-only">to</span> <em>Next Steps</em>
+            Notes <span className="to">to</span> <em>Next Steps</em>
           </h1>
           <p className="dateline" suppressHydrationWarning>{new Date(`${today}T12:00:00`).toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>

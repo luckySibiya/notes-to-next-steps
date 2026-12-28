@@ -106,7 +106,9 @@ header.top h1 {
   font-family: var(--serif); font-weight: 500; font-size: 40px; line-height: 1.05; letter-spacing: -0.02em; margin: 0;
 }
 header.top h1 em { font-style: italic; font-weight: 400; }
-header.top h1 .to { color: var(--accent); font-family: var(--sans); font-weight: 300; font-size: 0.75em; margin: 0 2px; position: relative; top: -0.06em; }
+/* "to" is a word in the title, not a mark. It recedes so the two halves read
+   as one phrase rather than a logo. */
+header.top h1 .to { color: var(--muted); font-weight: 400; }
 .dateline { margin: 0; font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 header.top .tagline { margin: 0; color: var(--muted); font-size: 15px; }
 
