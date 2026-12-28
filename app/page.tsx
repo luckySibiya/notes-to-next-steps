@@ -12,6 +12,7 @@ import type { SampleNote } from "@/lib/frontmatter";
 import type { AskAnswer } from "@/lib/ask";
 import { useSpeech } from "./useSpeech";
 import { useSync, type Sync } from "./useSync";
+import { Tour, TOUR_STEPS } from "./Tour";
 
 type Tab = "today" | "add" | "items" | "notes" | "ask";
 
@@ -34,6 +35,9 @@ const TAB_ICONS: Record<Tab, ReactNode> = {
   notes: icon("M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"),
   ask: icon("M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16h.01"),
 };
+
+/** Set once the tour has been closed, so it only ever opens itself once. */
+const TOUR_SEEN = "notes-to-next-steps:tour-seen";
 
 const FLAG_TEXT: Record<Flag, string> = {
   "owner-not-in-note": "AI named an owner who isn't in the note, so it was removed",
@@ -73,6 +77,7 @@ export default function Home() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [undoStack, setUndoStack] = useState<UndoStep[]>([]);
   const [showHelp, setShowHelp] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const today = todayLocal();
 
   useEffect(() => {
@@ -80,6 +85,13 @@ export default function Home() {
     setState(s);
     setLoaded(true);
     if (!s.notes.length) setTab("add");
+    // First visit only: no notes yet and the tour has never been closed. Wrapped
+    // because a blocked localStorage should not stop the app loading.
+    try {
+      if (!s.notes.length && !window.localStorage.getItem(TOUR_SEEN)) setTourOpen(true);
+    } catch {
+      /* storage unavailable; just skip the tour */
+    }
     fetch("/api/status").then((r) => r.json()).then(setAiStatus).catch(() => setAiStatus(null));
   }, []);
 
@@ -314,6 +326,22 @@ export default function Home() {
 
       {showHelp && <ShortcutHelp onClose={() => setShowHelp(false)} />}
 
+      {tourOpen && (
+        <Tour
+          steps={TOUR_STEPS}
+          setTab={setTab}
+          onClose={() => {
+            setTourOpen(false);
+            try {
+              window.localStorage.setItem(TOUR_SEEN, "1");
+            } catch {
+              /* nothing to remember it with; it will offer itself again */
+            }
+            setTab(state.notes.length ? "today" : "add");
+          }}
+        />
+      )}
+
       <nav className="tabs">
         <div role="tablist" aria-label="Sections" style={{ display: "contents" }}>
           {TABS.map(([key, label], idx) => (
@@ -377,7 +405,7 @@ export default function Home() {
 
       <AccountPanel sync={sync} />
 
-      <DataFooter state={state} setState={setState} />
+      <DataFooter state={state} setState={setState} onReplayTour={() => setTourOpen(true)} />
     </div>
   );
 }
@@ -670,7 +698,7 @@ function AddView({ state, today, onSave, goToday }: { state: AppState; today: st
         {speech.error && <div className="notice warn" role="alert">{speech.error}</div>}
         <p className="muted">"Friday" or "next week" is worked out from the date of the notes, so old notes still get the right deadlines.</p>
         <div className="actions">
-          <button className="primary" onClick={analyse} disabled={busy || !text.trim() || !isValidISO(noteDate)}>
+          <button id="find-items" className="primary" onClick={analyse} disabled={busy || !text.trim() || !isValidISO(noteDate)}>
             {busy ? "Reading your notes..." : "Find summary and action items"}
           </button>
           {speech.supported && (
@@ -1219,7 +1247,7 @@ function AccountPanel({ sync }: { sync: Sync }) {
 
 /* ---------- Export / import ---------- */
 
-function DataFooter({ state, setState }: { state: AppState; setState: (s: AppState) => void }) {
+function DataFooter({ state, setState, onReplayTour }: { state: AppState; setState: (s: AppState) => void; onReplayTour: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -1270,6 +1298,7 @@ function DataFooter({ state, setState }: { state: AppState; setState: (s: AppSta
   return (
     <footer className="foot">
       <span>Your notes are saved in this browser only.</span>
+      <button className="link" onClick={onReplayTour}>Show the tour</button>
       <button onClick={exportData} disabled={!state.notes.length}>Export</button>
       <button onClick={exportCalendar} disabled={!state.items.some((i) => i.dueDate)} title="Download deadlines as a calendar file for Google Calendar, Apple Calendar or Outlook">
         Add to calendar
