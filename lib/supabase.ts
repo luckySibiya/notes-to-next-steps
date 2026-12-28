@@ -14,8 +14,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
+/**
+ * Sync needs a second, deliberate opt-in on top of the Supabase keys.
+ *
+ * The merge logic is tested but has never run against a live project, and
+ * adding Supabase credentials for any other reason should not quietly switch
+ * on an unverified feature that writes to someone's notes. Turning it on has
+ * to be a decision, not a side effect.
+ */
 export function syncConfigured(): boolean {
-  return Boolean(url && key);
+  return Boolean(url && key && process.env.NEXT_PUBLIC_SYNC_EXPERIMENTAL === "true");
 }
 
 let clientPromise: Promise<SupabaseClient> | null = null;

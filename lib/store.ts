@@ -30,6 +30,9 @@ export interface AppState {
   vectors?: Record<string, NoteVector>;
   /** Ids of notes and items deleted here, kept so a sync can propagate the delete. */
   tombstones?: Record<string, Tombstone>;
+  /** When the user last downloaded a backup. Clearing browser data is the most
+   *  likely way to lose everything, and nobody exports unprompted. */
+  lastExportedAt?: string;
 }
 
 export const EMPTY_STATE: AppState = { myName: "", notes: [], items: [], vectors: {}, tombstones: {} };
@@ -82,6 +85,7 @@ export function parseState(data: unknown): AppState {
   return {
     myName: typeof d.myName === "string" ? d.myName : "",
     myNameUpdatedAt: typeof d.myNameUpdatedAt === "string" ? d.myNameUpdatedAt : undefined,
+    lastExportedAt: typeof d.lastExportedAt === "string" ? d.lastExportedAt : undefined,
     notes,
     items,
     vectors,

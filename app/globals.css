@@ -407,3 +407,5 @@ footer.foot button { font-size: 13px; min-height: 34px; padding: 5px 12px; }
 @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
 
 .tour-block { position: fixed; inset: 0; z-index: 69; background: transparent; }
+.notice.backup-nag { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 20px; }
+.notice.backup-nag button.link { color: inherit; font-weight: 600; text-decoration: underline; }
