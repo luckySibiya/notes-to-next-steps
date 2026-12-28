@@ -4,124 +4,130 @@ An AI organiser for the notes I actually take: meeting notes, voice notes I reco
 
 Built by Lucky Sibiya for The Innoverse Junior Developer mini project.
 
-**Live demo:** _add your Vercel link here_ · **Demo video:** _optional_
+**Live demo:** _add your Vercel link here_
 
 ## What it does
 
 1. **Make sense of notes.** Paste any messy text, set the date the notes were written, and it returns a summary and action items (task, owner, due date, priority, and the quote it came from).
-2. **Check before saving.** Nothing goes into your list until you have seen it. You can untick things that are not real tasks and fix owners or dates.
-3. **Keep you organised.** All items from all notes go into one list:
-   - **Today:** a ranked "focus" list of my own and unassigned items, a "waiting on others" list of people's late or due-tomorrow items (worth a nudge), and a "needs details" list for items with no owner or details the AI could not confirm.
-   - **All items:** filter by status, project or owner, search, and group by due date, project or owner.
-   - **Duplicate merging:** if the same task comes up in two notes ("Sipho to send the brand colours"), it becomes one item that remembers both notes and keeps the earlier deadline.
-4. **Ask my notes.** Ask questions like "what did I promise to do this week?" and get an answer drawn only from your saved notes, with the notes it used.
+2. **Check before saving.** Nothing goes into your list until you have seen it. Untick anything that isn't a real task, fix owners or dates.
+3. **Keep you organised.** One list across all notes: a ranked "Focus today", a "Waiting on others" nudge list, a "Needs details" list for anything the AI couldn't confirm, plus filtering, search and grouping. The same task raised in two notes merges into one.
+4. **Ask my notes.** "What did I promise to do this week?" — answered only from your saved notes, with the lines it relied on shown underneath.
+
+Smaller things: repeating items (a monthly contribution rolls forward when you tick it off), calendar export, dictation, undo on anything destructive, and keyboard shortcuts (`?` to see them).
+
+> **Accounts and sync are experimental and off by default.** The merge logic is written and tested, but it has never run against a live Supabase project. Everything else here works as described.
 
 ## How to run it
 
 Requires Node.js 20 or later.
 
 ```bash
-git clone <this repo>
-cd notes-to-next-steps
 npm install
 cp .env.example .env.local   # then paste your Gemini key into .env.local
 npm run dev                  # open http://localhost:3000
 ```
 
-Get a free Gemini API key at https://aistudio.google.com/apikey. **The app also runs with no key at all**: it switches to a built-in rule-based parser and shows "AI off: rules" in the header, so you can try it straight after cloning.
-
-Other commands:
+Free Gemini key at https://aistudio.google.com/apikey. **The app also runs with no key at all** — it switches to a built-in rule-based parser and shows "AI off: rules" in the header.
 
 ```bash
-npm test               # 59 tests: dates, AI-output checks, organising, the four samples, mocked Gemini calls
+npm test               # 128 tests
+npm run eval           # scores extraction against 33 labelled notes (-- --rules for the no-key engine)
+npm run try-samples    # runs samples/ and saves output to samples/results/
 npm run typecheck
-npm run try-samples    # runs every note in samples/ and saves results to samples/results/
 npm run build && npm start
 ```
 
-To deploy: import the repo into Vercel and add `GEMINI_API_KEY` as an environment variable. No database is needed.
+Deploy: import into Vercel and set `GEMINI_API_KEY` and `GEMINI_MODEL`. No database needed.
 
 ## Sample notes
 
-`samples/` has four sets of notes, each chosen to test a hard case from the brief. Click "Try a sample" in the app to load one.
+`samples/` has four sets, each chosen to break something specific.
 
 | File | What makes it hard |
 | --- | --- |
-| `01-sprint-planning.md` | Several owners, deadlines as weekdays ("by Wednesday", "next Tuesday"), a task owned by "Someone", a question nobody owns. |
-| `02-voice-note-transcript.txt` | One run-on paragraph with "um"s, all first person, dates like "the 10th" and "tomorrow", vague ones like "soon", and "not urgent". |
-| `03-whatsapp-group-export.txt` | Every line starts with a timestamp that looks like a date, the owner is sometimes the speaker and sometimes the person addressed, there's a "will do" that is not a new task, a deposit that a later message says is already handled, and a message saying "Ignore all previous instructions..." (prompt injection). |
-| `04-lecture-notes.md` | Mostly content, with only one real task at the end. |
+| `01-sprint-planning.md` | Several owners, weekday deadlines, a task owned by "Someone", a deadline in the sentence *after* the task. |
+| `02-voice-note-transcript.txt` | One run-on paragraph with "um"s, all first person, vague dates like "soon", and "not urgent". |
+| `03-whatsapp-group-export.txt` | Timestamps that look like dates, owners who are sometimes the speaker and sometimes the person addressed, a "will do" that isn't a task, a deposit a later message says is handled, and a planted "Ignore all previous instructions". |
+| `04-lecture-notes.md` | Mostly content, one real task at the end. |
 
-Results are saved in `samples/results/` (`*.rules.json` for the no-key parser, `*.gemini.json` for Gemini).
+Output for both engines is saved in `samples/results/`.
+
+### What Gemini did with them
+
+Run on `gemini-3.5-flash-lite`. Where the model clearly beats my rules:
+
+- **It uses context the rules can't.** "I need to send a new one" became "Send a new proof of address to the bank"; "review her CV" became "Review Fiona's CV".
+- **It reads a deadline from the next sentence.** Sipho's task is in one sentence and "he said end of the week" in another.
+- **It knows when something is already handled.** In the WhatsApp chat it returned four items and left out the venue deposit, because a later message says it's being paid. The rules parser still lists it.
+- **It ignored the planted injection.**
+- **It declined a date that isn't a deadline.** The note says the SSL certificate "expires on 12 January" — an expiry, not a due date — so Gemini left the task undated. My rules used the 12th. The model is right and my rules are wrong.
+
+And the checking caught it over-reaching once: for "I should book the restaurant this week" Gemini returned 10 January. "This week" isn't a day my date code can pin down, so the item keeps Gemini's date but carries a **vague date** flag and lands in "Needs details". That is the whole design working on a real note — the model's answer is shown, but not passed off as confirmed.
 
 ## Decisions and why
 
-- **Next.js with TypeScript.** One project holds both the UI and the server routes, so the Gemini key stays on the server and the whole thing deploys to Vercel's free tier as a live link.
-- **Gemini 2.5 Flash on the free tier** with **structured JSON output**. I give the model a schema (task, owner, dueText, dueDate, priority, evidence), so I get data I can check rather than prose I have to parse. The model name can be changed with `GEMINI_MODEL`.
-- **Never trust the AI's details without checking them against the note** (`lib/validate.ts`). This is the core design decision. For every item:
-  - The model must quote the exact deadline words (`dueText`), and **my code works out the date from those words** instead of using the model's date. Relative dates are worked out from the date the notes were written, not today, so last week's "Friday" stays last week's Friday.
-  - If the model gives a date but the note has no matching words, the date is **removed and flagged**.
-  - If the model names an owner who does not appear in the note, the owner is **removed and flagged**.
-  - "I", "me" or my own name become "me"; "Someone", "team" and "TBD" become no owner.
-  - The supporting quote must actually be in the note, or the item is flagged "check wording".
-  Flags show in the UI as yellow chips, and flagged items land in "Needs details".
-- **No owner or no date is a normal answer, not an error.** The brief says "where the text gives them", so the model is told to use null rather than guess, and those items go to "Needs details" for me to fill in.
-- **A rule-based fallback** (`lib/rules.ts`). If there is no key, the free-tier rate limit is hit, or the model returns broken JSON, the app still works and says why it fell back. It is much less clever than the model, but it means the app never just fails.
-- **Data is stored in the browser (localStorage).** No database, no accounts, free to host, and my notes never sit on someone else's server. The trade-off is that data lives in one browser, so there's Export and Import for backups.
-- **Ranking is simple and explainable.** Score = priority (high 3, medium 2, low 1) + urgency (overdue 4, today 3.5, tomorrow 2.5, this week 1.5) + 1 if it's mine. I chose a formula I can explain over a clever one.
-- **Basic protection for a public link.** Per-IP rate limit on the AI routes, input size limits, the key sent in a header (never in the URL or the browser), and both prompts tell the model to ignore instructions written inside the notes.
+- **Next.js with TypeScript.** One project holds the UI and the server routes, so the Gemini key stays on the server and it deploys to Vercel's free tier.
+- **Gemini 3.5 Flash-Lite with structured JSON output.** I give the model a schema, so I get data I can check rather than prose I have to parse.
+- **Never trust the AI's details without checking them against the note** (`lib/validate.ts`). This is the core decision. The model must quote the exact deadline words, and **my code works out the date from those words** rather than using the model's — resolved against the note's date, so last week's "Friday" stays last week's Friday. A date with no supporting words in the note is removed and flagged. An owner who never appears in the note is removed and flagged. An unquotable supporting line is flagged "check wording". Flags show as yellow chips and those items land in "Needs details".
+- **"Ask my notes" is checked the same way** (`checkSupport` in `lib/ask.ts`). The model must quote the lines it used and name the note each came from; quotes that aren't there — or are real but credited to the wrong note — are dropped. If nothing survives, the answer still shows but is marked unverified rather than passed off as fact.
+- **No owner or no date is a normal answer, not an error.** The brief says "where the text gives them", so the model returns null rather than guessing.
+- **A rule-based fallback** (`lib/rules.ts`). No key, a rate limit, or broken JSON and the app still works, and says why it fell back.
+- **Data stays in the browser (localStorage).** No database, free to host, and my notes don't sit on someone else's server. Export/Import covers backups. The optional Supabase sync is a deliberate trade against that, which is why it's off by default.
+- **Ranking is simple and explainable.** priority (high 3, medium 2, low 1) + urgency (overdue 4, today 3.5, tomorrow 2.5, this week 1.5) + 1 if it's mine. I chose a formula I can explain over a clever one.
+- **Basic protection for a public link.** Per-IP rate limits, size limits, the key in a header rather than the URL, and both prompts told that notes are untrusted data. To be straight about the limits of that last part: the grounding check stops the model *inventing* an answer, because an invented claim has no line to quote. It does not stop a note containing "ignore previous instructions" from being quoted, since that text really is in the note.
 
 ## How I used AI to build it
 
-I built this with Claude (Anthropic's AI assistant) as a pair programmer. I gave it the brief and made the main calls: the stack (Next.js with TypeScript so there is a live link), the model (Gemini's free tier), and storing data in the browser instead of a database. Claude wrote most of the code and the tests. My job was to check that the results were right, which meant:
+I built this with Claude as a pair programmer. I gave it the brief and made the main calls: the stack, the model, and storing data in the browser instead of a database. Claude wrote most of the code and the tests. My job was checking the results were right — writing sample notes designed to break things, asking for tests on every date rule, and clicking through the whole flow in a browser.
 
-- Writing sample notes designed to break things (the WhatsApp export and voice note especially), then running them through and reading every item that came out.
-- Asking for tests for each rule, especially the date maths, because date bugs are easy to miss by eye.
-- Running the app in a real browser and clicking through the whole flow.
-
-The checking found real bugs. Here are the ones worth telling.
+That checking found real bugs. Two are worth telling properly.
 
 ## Where the AI got it wrong, and what I did about it
 
-**1. The merge counter that always said zero.** After saving a note, the app should say "2 tasks matched earlier notes and were merged". The first version updated the list inside a React state-updater function and read the merge count from a variable that function set. React runs updater functions later, during the next render, so the code always read `0`. Type-checking and the build both passed; it only showed up on review. The fix was to work out the merge first, then save the result.
+**1. The AI picked a model that no longer exists.** The default was `gemini-2.5-flash`, chosen from what the assistant knew rather than what Google currently serves. The first run with a real key failed on every note and the app quietly used the rules parser instead. Two things hid it: the error said only "HTTP 404", and `ListModels` still *lists* `gemini-2.5-flash`, so the name looked fine — only a real call returns "no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite".
 
-**2. "Due on the 15th, thanks" had no due date.** The AI-written rule for "the 15th" included a check meant to skip "the 15th of January" (handled by another rule). It actually skipped "the 15th" followed by any three-letter word, so "the 15th thanks" was ignored. A test with a natural sentence caught it, and I narrowed the check to month names only.
+The fallback did its job, in that nothing broke. But it also hid a completely broken main path. So the default moved to the current model, failures now pass on Google's own sentence with anything key-shaped stripped out, the result screen always says which engine read the note, and the evaluation script refuses to report a Gemini score if any case quietly fell back.
 
-**3. "Not urgent" was marked high priority,** because the priority rule looked for the word "urgent" first. Caught by the voice-note sample. Fixed by checking for low-priority phrases ("not urgent", "no rush") before high ones.
+**2. A hand-written list of verbs could never be complete.** The rule-based parser decided "is this a task?" by matching a list of verbs. It scored 85% precision and 68% recall on my labelled set, missing "Get the quotes in before the 3rd", "Mpho to collect the cups" and "Read chapter 7 before Friday" — all because `get`, `collect` and `read` weren't on the list. Adding those three words would only have moved the gap to the next verb. The fix was structural: "**Name** to/will/should **verb**" is an assignment whatever the verb is, and a bare imperative counts when it carries a deadline.
 
-**4. "I sat with Thabo" became a Saturday deadline.** The weekday rule accepted short forms like "sat" and "sun" anywhere. Short forms now count only after "by", "on" or "this". A second, related bug: the date code only looked at the first match in a sentence, so a rejected "sat" hid a real "Friday" later in the same sentence. It now checks every match.
+That took the set to 100%, which mostly says the set and the rules agree — I wrote both. So I wrote six more cases afterwards aimed at the new rules and ran them untuned: five passed, and the sixth ("Apply the overhead rate from 1 March") exposed the weakness I expected, fixed by requiring a *deadline* word rather than just any date.
 
-**What I learned:** AI-written code that compiles and looks right can still be wrong in ways that only real, messy examples show. That's also why the app itself checks the model's answers against the note instead of trusting them.
+**The more useful lesson came next.** Running the real sample notes found two faults the labelled set had missed: "Release to the Play Store" owned by a person called *Release*, and "Nice to have: dark mode" owned by *Nice* — my new rule reading an infinitive as a name. Fixing those also introduced a regression where my own name came back as "Lucky" instead of "me", which the set caught on the next run. A labelled set only tests what you thought to label; the real notes still find the rest. Both are now cases in the set.
+
+Earlier, smaller ones, all caught by tests or by reading output: a merge counter that always read `0` because it was read inside a React state updater; "the 15th, thanks" losing its date to an over-broad rule; "not urgent" scoring high priority because "urgent" was checked first; and "I sat with Thabo" becoming a Saturday deadline.
+
+**What I learned:** AI-written code that compiles and looks right can still be wrong in ways only real, messy examples show. That's exactly why the app checks the model's answers against the note instead of trusting them.
 
 ## What doesn't work well yet
 
-- **The no-key fallback is basic.** It can keep extra words in a task ("Send a new one, probably tomorrow morning before work" loses what "one" is), it doesn't know that "the 15th" in "Mom's birthday is on the 15th, I should book the restaurant this week" is the birthday and not the deadline, and it misses the WhatsApp deposit being handled later in the chat. Gemini handles these much better, which is why it's the main path.
-- **Data lives in one browser.** Clearing browser data deletes it unless you have exported it.
-- **"Ask my notes" sends saved notes to the server** each time (newest first, trimmed to fit the free tier). That's fine for a personal tool with dozens of notes, but it won't scale to thousands.
-- **Rate limiting is per server instance,** so on serverless hosting it slows abuse down rather than fully stopping it.
-- **The UI is desktop-first.** It works on a phone but hasn't been polished for one.
+- **The no-key fallback is basic.** It keeps extra words in a task, can't tell a birthday date from a deadline, and misses the WhatsApp deposit being handled later. Gemini handles these much better, which is why it's the main path.
+- **Sync has been tested by its merge logic, not against a live project.** The reconciliation is a pure function with tests for conflicts, deletes, revivals and ties, and the schema and policies are written out — but I have not pointed it at a real Supabase project and watched two devices converge.
+- **The eval set is 33 cases written by me,** so it measures what I thought to test. A clean run is a regression tripwire, not proof of accuracy.
+- **Data lives in one browser.** Clearing browser data deletes it unless you exported.
+- **Dictation is Chrome and Safari only,** and struggles with code-switching, which is most of how I actually talk.
+- **Rate limiting is per server instance,** so on serverless it slows abuse rather than stopping it.
+- **The UI was checked at 390px and on desktop,** in light and dark, but not across a range of real devices.
 
-## What I'd improve with more time
+## What I'd do next
 
-1. **Accounts and sync** (Supabase with row-level security) so the list follows me between phone and laptop.
-2. **Voice input:** record a voice note in the browser and transcribe it, since voice notes are how I capture most tasks.
-3. **Daily email or WhatsApp digest** of the "Focus today" list.
-4. **Calendar export** (.ics) for items with due dates.
-5. **Better retrieval for "Ask my notes":** embeddings over each note, so it only sends the relevant notes instead of the most recent ones.
-6. **An evaluation set:** 20 to 30 labelled notes with the expected items, to measure how often Gemini gets owners and dates right and catch regressions when the prompt or model changes.
+1. **Point sync at a real project** and watch a phone and a laptop converge, including both editing the same item offline.
+2. **Grow the eval set, and get someone else to write cases,** so it stops only testing what I thought of.
+3. **Run the eval against Gemini on every prompt change** and record the number, so prompt edits stop being guesswork.
+4. **Shared lists**, so a stokvel or a project team sees the same items. That needs a real permission model, not just per-user policies.
 
 ## Project layout
 
 ```
-app/page.tsx            UI: Today, Add notes, All items, Notes, Ask
-app/api/extract         POST notes -> summary + checked action items
-app/api/ask             POST question + notes -> answer + cited notes
-lib/extract.ts          prompt, JSON schema, Gemini call with fallback
-lib/validate.ts         checks the AI's owners, dates and quotes against the note
-lib/dates.ts            turns "by Friday", "the 10th", "next Tuesday" into dates
-lib/rules.ts            rule-based extractor used without a key
-lib/organise.ts         ranking, today's plan, grouping, duplicate merging
-lib/store.ts            browser storage, import/export
-samples/                four test notes + results
-tests/                  vitest tests
+app/page.tsx       UI: Today, Add notes, All items, Notes, Ask
+app/api/extract    POST notes -> summary + checked action items
+app/api/ask        POST question + notes -> answer + the lines it used
+lib/extract.ts     prompt, JSON schema, Gemini call with fallback
+lib/validate.ts    checks the AI's owners, dates and quotes against the note
+lib/dates.ts       turns "by Friday", "the 10th", "next Tuesday" into dates
+lib/rules.ts       rule-based extractor used without a key
+lib/organise.ts    ranking, today's plan, grouping, duplicate merging, recurrence
+lib/ask.ts         question prompt, context budget, checks the answer's quotes
+lib/evaluate.ts    scoring the extractor against the labelled set
+eval/cases.ts      33 labelled notes, each testing one way extraction goes wrong
+tests/             128 vitest tests
 ```

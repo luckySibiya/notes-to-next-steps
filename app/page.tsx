@@ -1,14 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ActionItem, Extraction, Flag, Note, Priority } from "@/lib/types";
 import { EMPTY_STATE, loadState, newId, parseState, saveState, type AppState } from "@/lib/store";
 import { formatDue, isValidISO } from "@/lib/dates";
-import { BUCKET_LABELS, BUCKET_ORDER, bucketOf, mergeItems, ownersOf, planDay, projectsOf, sortByImportance, type Bucket } from "@/lib/organise";
+import { BUCKET_LABELS, BUCKET_ORDER, bucketOf, completeItem, mergeItems, ownersOf, planDay, projectsOf, sortByImportance, type Bucket } from "@/lib/organise";
+import { describeRecurrence, type RecurUnit, type Recurrence } from "@/lib/recur";
+import { buildICS } from "@/lib/ics";
+import { fingerprint, rankByVector } from "@/lib/embed";
 import type { SampleNote } from "@/lib/frontmatter";
 import type { AskAnswer } from "@/lib/ask";
+import { useSpeech } from "./useSpeech";
+import { useSync, type Sync } from "./useSync";
 
 type Tab = "today" | "add" | "items" | "notes" | "ask";
+
+const TABS: Array<[Tab, string]> = [
+  ["today", "Today"],
+  ["add", "Add notes"],
+  ["items", "All items"],
+  ["notes", "Notes"],
+  ["ask", "Ask my notes"],
+];
 
 const FLAG_TEXT: Record<Flag, string> = {
   "owner-not-in-note": "AI named an owner who isn't in the note, so it was removed",
@@ -34,12 +47,20 @@ function ownerLabel(owner: string | null, myName: string): string {
   return owner ?? "No owner";
 }
 
+/** One step back, with a label so the toast can say what it is undoing. */
+interface UndoStep {
+  label: string;
+  state: AppState;
+}
+
 export default function Home() {
   const [state, setState] = useState<AppState>(EMPTY_STATE);
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>("today");
   const [aiStatus, setAiStatus] = useState<{ ai: "gemini" | "rules"; model: string | null } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [undoStack, setUndoStack] = useState<UndoStep[]>([]);
+  const [showHelp, setShowHelp] = useState(false);
   const today = todayLocal();
 
   useEffect(() => {
@@ -50,27 +71,197 @@ export default function Home() {
     fetch("/api/status").then((r) => r.json()).then(setAiStatus).catch(() => setAiStatus(null));
   }, []);
 
+  // Every edit rewrites the whole store, so typing in the name field used to
+  // serialise all notes and items on each keystroke. Settle first, and flush on
+  // the way out so nothing is lost if the tab closes inside the delay.
+  const latest = useRef(state);
+  latest.current = state;
   useEffect(() => {
-    if (loaded) setSaveFailed(!saveState(state));
+    if (!loaded) return;
+    const t = setTimeout(() => setSaveFailed(!saveState(state)), 300);
+    return () => clearTimeout(t);
   }, [state, loaded]);
 
+  useEffect(() => {
+    if (!loaded) return;
+    const flush = () => saveState(latest.current);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [loaded]);
+
   const openCount = state.items.filter((i) => i.status === "open").length;
+
+  /**
+   * Records the state before a change so it can be put back. Anything that
+   * removes or rewrites more than one field goes through here; plain edits
+   * (typing a name, changing one priority) are not worth a step.
+   */
+  function remember(label: string) {
+    setUndoStack((u) => [{ label, state }, ...u].slice(0, 20));
+  }
+
+  function undo() {
+    setUndoStack(([top, ...rest]) => {
+      if (top) setState(top.state);
+      return rest;
+    });
+  }
 
   function updateItem(id: string, patch: Partial<ActionItem>) {
     setState((s) => ({ ...s, items: s.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }));
   }
+
   function toggleDone(item: ActionItem) {
-    updateItem(item.id, item.status === "open" ? { status: "done", completedAt: new Date().toISOString() } : { status: "open", completedAt: undefined });
+    // Repeating items roll forward rather than simply closing, so this goes
+    // through completeItem instead of flipping status directly.
+    const { items, spawned } = completeItem(state.items, item.id, today, new Date().toISOString(), () => newId("item"));
+    // A plain tick is undone by ticking again, so it needs no undo step. Rolling
+    // a repeat forward creates a second item that un-ticking would not remove.
+    if (spawned) remember(`Completed "${item.task}"`);
+    setState((s) => ({ ...s, items }));
   }
+
   function deleteItem(id: string) {
-    setState((s) => ({ ...s, items: s.items.filter((i) => i.id !== id) }));
+    remember("Deleted an item");
+    const at = new Date().toISOString();
+    setState((s) => ({
+      ...s,
+      items: s.items.filter((i) => i.id !== id),
+      tombstones: { ...(s.tombstones ?? {}), [id]: { kind: "item", at } },
+    }));
   }
+
   function deleteNote(id: string) {
-    if (!window.confirm("Delete this note and its action items?")) return;
-    setState((s) => ({ ...s, notes: s.notes.filter((n) => n.id !== id), items: s.items.filter((i) => i.noteId !== id) }));
+    const count = state.items.filter((i) => i.noteId === id).length;
+    if (!window.confirm(`Delete this note and its ${count} action item${count === 1 ? "" : "s"}?`)) return;
+    remember(`Deleted a note and ${count} item${count === 1 ? "" : "s"}`);
+    const at = new Date().toISOString();
+    setState((s) => {
+      const graves: Record<string, { kind: "note" | "item"; at: string }> = { ...(s.tombstones ?? {}), [id]: { kind: "note", at } };
+      for (const i of s.items) if (i.noteId === id) graves[i.id] = { kind: "item", at };
+      return { ...s, notes: s.notes.filter((n) => n.id !== id), items: s.items.filter((i) => i.noteId !== id), tombstones: graves };
+    });
+  }
+
+  /** Applies one change to many items at once, as a single undo step. */
+  function bulkUpdate(ids: Set<string>, patch: Partial<ActionItem>, label: string) {
+    remember(label);
+    setState((s) => ({ ...s, items: s.items.map((i) => (ids.has(i.id) ? { ...i, ...patch } : i)) }));
+  }
+
+  function bulkDelete(ids: Set<string>) {
+    remember(`Deleted ${ids.size} item${ids.size === 1 ? "" : "s"}`);
+    const at = new Date().toISOString();
+    setState((s) => {
+      const graves = { ...(s.tombstones ?? {}) };
+      for (const id of ids) graves[id] = { kind: "item" as const, at };
+      return { ...s, items: s.items.filter((i) => !ids.has(i.id)), tombstones: graves };
+    });
+  }
+
+  function bulkComplete(ids: Set<string>) {
+    remember(`Completed ${ids.size} item${ids.size === 1 ? "" : "s"}`);
+    const now = new Date().toISOString();
+    setState((s) => {
+      let items = s.items;
+      for (const id of ids) {
+        if (items.find((i) => i.id === id)?.status === "done") continue;
+        items = completeItem(items, id, today, now, () => newId("item")).items;
+      }
+      return { ...s, items };
+    });
   }
 
   const noteById = useMemo(() => new Map(state.notes.map((n) => [n.id, n])), [state.notes]);
+
+  const applyMerged = useCallback((next: AppState) => setState(next), []);
+  const sync = useSync(state, applyMerged);
+
+  /**
+   * Embeds any note whose text has no matching cached vector. Runs quietly in
+   * the background: if there is no key, or the call fails, Ask simply falls
+   * back to sending the most recent notes as before.
+   */
+  useEffect(() => {
+    if (!loaded || !state.notes.length) return;
+    const stale = state.notes.filter((n) => state.vectors?.[n.id]?.fp !== fingerprint(`${n.title}\n${n.text}`));
+    if (!stale.length) return;
+    const batch = stale.slice(0, 20);
+    let cancelled = false;
+    fetch("/api/embed", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "document", texts: batch.map((n) => `${n.title}\n${n.text}`) }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled || !d?.ok || !Array.isArray(d.vectors) || d.vectors.length !== batch.length) return;
+        setState((prev) => {
+          const vectors = { ...(prev.vectors ?? {}) };
+          batch.forEach((n, i) => {
+            vectors[n.id] = { fp: fingerprint(`${n.title}\n${n.text}`), v: d.vectors[i] };
+          });
+          return { ...prev, vectors };
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [loaded, state.notes, state.vectors]);
+
+  // Shortcuts are deliberately inert while typing, so "n" in a note stays an "n".
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) {
+        // cmd/ctrl+z is the one combination we do claim.
+        if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
+          e.preventDefault();
+          undo();
+        }
+        return;
+      }
+      const idx = TABS.findIndex(([k]) => k === tab);
+      switch (e.key) {
+        case "?":
+          e.preventDefault();
+          setShowHelp((v) => !v);
+          break;
+        case "Escape":
+          setShowHelp(false);
+          break;
+        case "n":
+          e.preventDefault();
+          setTab("add");
+          break;
+        case "/":
+          e.preventDefault();
+          setTab("items");
+          // The field only exists once the tab has rendered.
+          setTimeout(() => document.getElementById("f-q")?.focus(), 0);
+          break;
+        case "u":
+          e.preventDefault();
+          undo();
+          break;
+        default:
+          if (/^[1-5]$/.test(e.key)) {
+            e.preventDefault();
+            setTab(TABS[Number(e.key) - 1][0]);
+          } else if (idx >= 0 && (e.key === "[" || e.key === "]")) {
+            e.preventDefault();
+            setTab(TABS[(idx + (e.key === "]" ? 1 : -1) + TABS.length) % TABS.length][0]);
+          }
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tab, state, undoStack]);
 
   return (
     <div className="wrap">
@@ -86,7 +277,7 @@ export default function Home() {
             id="myname"
             placeholder="Your name"
             value={state.myName}
-            onChange={(e) => setState((s) => ({ ...s, myName: e.target.value }))}
+            onChange={(e) => setState((s) => ({ ...s, myName: e.target.value, myNameUpdatedAt: new Date().toISOString() }))}
             title="Tasks for this name count as yours in Today's plan"
           />
           {aiStatus && (
@@ -99,40 +290,79 @@ export default function Home() {
 
       {saveFailed && <div className="notice error">Your browser blocked saving. Changes will be lost when you close this tab; use Export to keep a copy.</div>}
 
-      <nav className="tabs" role="tablist">
-        {(
-          [
-            ["today", "Today"],
-            ["add", "Add notes"],
-            ["items", "All items"],
-            ["notes", "Notes"],
-            ["ask", "Ask my notes"],
-          ] as Array<[Tab, string]>
-        ).map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-            {label}
-            {key === "items" && openCount > 0 && <span className="count">{openCount}</span>}
-          </button>
-        ))}
+      <div aria-live="polite">
+        {undoStack.length > 0 && (
+          <div className="notice info undo">
+            <span>{undoStack[0].label}.</span>
+            <button className="link" onClick={undo}>Undo</button>
+            <button className="link muted-btn" onClick={() => setUndoStack([])} aria-label="Dismiss undo">Dismiss</button>
+          </div>
+        )}
+      </div>
+
+      {showHelp && <ShortcutHelp onClose={() => setShowHelp(false)} />}
+
+      <nav className="tabs">
+        <div role="tablist" aria-label="Sections" style={{ display: "contents" }}>
+          {TABS.map(([key, label], idx) => (
+            <button
+              key={key}
+              id={`tab-${key}`}
+              role="tab"
+              aria-selected={tab === key}
+              aria-controls={`panel-${key}`}
+              // Arrow keys move between tabs; only the active one is in the tab order.
+              tabIndex={tab === key ? 0 : -1}
+              onClick={() => setTab(key)}
+              onKeyDown={(e) => {
+                const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : e.key === "Home" ? -idx : e.key === "End" ? TABS.length - 1 - idx : 0;
+                if (!step) return;
+                e.preventDefault();
+                const next = TABS[(idx + step + TABS.length) % TABS.length][0];
+                setTab(next);
+                document.getElementById(`tab-${next}`)?.focus();
+              }}
+            >
+              {label}
+              {key === "items" && openCount > 0 && <span className="count">{openCount}</span>}
+            </button>
+          ))}
+        </div>
       </nav>
 
-      {tab === "today" && <TodayView state={state} today={today} noteById={noteById} onToggle={toggleDone} onUpdate={updateItem} goAdd={() => setTab("add")} />}
-      {tab === "add" && (
-        <AddView
-          state={state}
-          today={today}
-          onSave={(note, items) => {
-            // Compute the merge here rather than inside a state updater, which React runs later.
-            const { items: mergedItems, merged } = mergeItems(state.items, items);
-            setState({ ...state, notes: [note, ...state.notes], items: mergedItems });
-            return merged;
-          }}
-          goToday={() => setTab("today")}
-        />
-      )}
-      {tab === "items" && <ItemsView state={state} today={today} noteById={noteById} onToggle={toggleDone} onUpdate={updateItem} onDelete={deleteItem} />}
-      {tab === "notes" && <NotesView state={state} onDelete={deleteNote} />}
-      {tab === "ask" && <AskView state={state} today={today} noteById={noteById} />}
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} tabIndex={-1}>
+        {tab === "today" && <TodayView state={state} today={today} noteById={noteById} onToggle={toggleDone} onUpdate={updateItem} goAdd={() => setTab("add")} />}
+        {tab === "add" && (
+          <AddView
+            state={state}
+            today={today}
+            onSave={(note, items) => {
+              // Compute the merge here rather than inside a state updater, which React runs later.
+              const { items: mergedItems, merged } = mergeItems(state.items, items);
+              setState({ ...state, notes: [note, ...state.notes], items: mergedItems });
+              return merged;
+            }}
+            goToday={() => setTab("today")}
+          />
+        )}
+        {tab === "items" && (
+          <ItemsView
+            state={state}
+            today={today}
+            noteById={noteById}
+            onToggle={toggleDone}
+            onUpdate={updateItem}
+            onDelete={deleteItem}
+            onBulkUpdate={bulkUpdate}
+            onBulkDelete={bulkDelete}
+            onBulkComplete={bulkComplete}
+          />
+        )}
+        {tab === "notes" && <NotesView state={state} onDelete={deleteNote} />}
+        {tab === "ask" && <AskView state={state} today={today} noteById={noteById} />}
+      </div>
+
+      <AccountPanel sync={sync} />
 
       <DataFooter state={state} setState={setState} />
     </div>
@@ -203,21 +433,37 @@ function DueChip({ item, today }: { item: ActionItem; today: string }) {
   return <span className={cls} title={item.dueText ? `From the note: "${item.dueText}"` : undefined}>{formatDue(item.dueDate, today)}</span>;
 }
 
+/** Selection state, passed down only when the list is in select mode. */
+export interface Selection {
+  selected: Set<string>;
+  onToggleSelect: (id: string) => void;
+}
+
 function ItemList({
-  items, today, myName, noteById, onToggle, onUpdate, onDelete, editable, empty,
+  items, today, myName, noteById, onToggle, onUpdate, onDelete, editable, empty, selection, cursorId,
 }: {
   items: ActionItem[]; today: string; myName: string; noteById: Map<string, Note>;
   onToggle: (i: ActionItem) => void; onUpdate: (id: string, p: Partial<ActionItem>) => void; onDelete?: (id: string) => void;
-  editable?: boolean; empty: string;
+  editable?: boolean; empty: string; selection?: Selection; cursorId?: string | null;
 }) {
   if (!items.length) return empty ? <p className="empty">{empty}</p> : null;
   return (
     <ul className="items">
       {items.map((item) => {
         const note = noteById.get(item.noteId);
+        const isCursor = cursorId === item.id;
         return (
-          <li key={item.id} className={item.status}>
-            <input type="checkbox" checked={item.status === "done"} onChange={() => onToggle(item)} aria-label={`Mark "${item.task}" ${item.status === "done" ? "not done" : "done"}`} />
+          <li key={item.id} className={`${item.status}${isCursor ? " cursor" : ""}`} id={`item-${item.id}`} aria-current={isCursor ? "true" : undefined}>
+            {selection ? (
+              <input
+                type="checkbox"
+                checked={selection.selected.has(item.id)}
+                onChange={() => selection.onToggleSelect(item.id)}
+                aria-label={`Select "${item.task}"`}
+              />
+            ) : (
+              <input type="checkbox" checked={item.status === "done"} onChange={() => onToggle(item)} aria-label={`Mark "${item.task}" ${item.status === "done" ? "not done" : "done"}`} />
+            )}
             <div className="item-main">
               <div className="task">{item.task}</div>
               <div className="meta chips">
@@ -227,6 +473,7 @@ function ItemList({
                 {item.project && <span className="chip">{item.project}</span>}
                 {item.flags.map((f) => <span key={f} className="chip flag" title={FLAG_TEXT[f]}>{FLAG_SHORT[f]}</span>)}
                 {note && <span className="chip" title={note.summary}>from: {note.title}</span>}
+                {item.repeat && <span className="chip repeat" title="This comes round again; ticking it off opens the next one">↻ {describeRecurrence(item.repeat)}</span>}
                 {item.alsoIn?.length ? <span className="chip" title="The same task came up in other notes, so it was merged">+{item.alsoIn.length} more note{item.alsoIn.length > 1 ? "s" : ""}</span> : null}
               </div>
               {editable && (
@@ -277,6 +524,13 @@ function AddView({ state, today, onSave, goToday }: { state: AppState; today: st
   const [saved, setSaved] = useState<string | null>(null);
   const [samples, setSamples] = useState<SampleNote[]>([]);
   const resultRef = useRef<HTMLDivElement>(null);
+
+  // Dictation appends to whatever is already in the box, so you can talk, stop,
+  // fix a word by hand, and carry on.
+  const speech = useSpeech((chunk) => {
+    if (!chunk) return;
+    setText((t) => (t ? `${t.replace(/\s+$/, "")} ${chunk}` : chunk));
+  });
 
   useEffect(() => {
     fetch("/api/samples").then((r) => r.json()).then((s) => Array.isArray(s) && setSamples(s)).catch(() => {});
@@ -385,20 +639,38 @@ function AddView({ state, today, onSave, goToday }: { state: AppState; today: st
           onChange={(e) => setText(e.target.value)}
           placeholder="Paste meeting notes, a voice-note transcript, a WhatsApp export, anything messy..."
         />
+        {speech.listening && (
+          <p className="muted dictating" aria-live="polite">
+            <span className="rec-dot" aria-hidden="true" /> Listening{speech.interim ? <>: <em>{speech.interim}</em></> : <>...</>}
+          </p>
+        )}
+        {speech.error && <div className="notice warn" role="alert">{speech.error}</div>}
         <p className="muted">"Friday" or "next week" is worked out from the date of the notes, so old notes still get the right deadlines.</p>
         <div className="actions">
           <button className="primary" onClick={analyse} disabled={busy || !text.trim() || !isValidISO(noteDate)}>
             {busy ? "Reading your notes..." : "Find summary and action items"}
           </button>
+          {speech.supported && (
+            <button
+              onClick={speech.listening ? speech.stop : speech.start}
+              className={speech.listening ? "danger" : ""}
+              aria-pressed={speech.listening}
+              title="Dictate instead of typing. Stays in your browser."
+            >
+              {speech.listening ? "Stop dictating" : "Dictate"}
+            </button>
+          )}
         </div>
       </div>
 
-      {error && <div className="notice error">{error}</div>}
-      {saved && (
-        <div className="notice ok">
-          {saved} <button className="link" onClick={goToday}>See today's plan</button>
-        </div>
-      )}
+      {error && <div className="notice error" role="alert">{error}</div>}
+      <div aria-live="polite">
+        {saved && (
+          <div className="notice ok">
+            {saved} <button className="link" onClick={goToday}>See today's plan</button>
+          </div>
+        )}
+      </div>
 
       {result && (
         <div className="panel" ref={resultRef}>
@@ -451,27 +723,38 @@ function AddView({ state, today, onSave, goToday }: { state: AppState; today: st
 type GroupBy = "due" | "project" | "owner";
 
 function ItemsView({
-  state, today, noteById, onToggle, onUpdate, onDelete,
+  state, today, noteById, onToggle, onUpdate, onDelete, onBulkUpdate, onBulkDelete, onBulkComplete,
 }: {
   state: AppState; today: string; noteById: Map<string, Note>;
   onToggle: (i: ActionItem) => void; onUpdate: (id: string, p: Partial<ActionItem>) => void; onDelete: (id: string) => void;
+  onBulkUpdate: (ids: Set<string>, patch: Partial<ActionItem>, label: string) => void;
+  onBulkDelete: (ids: Set<string>) => void;
+  onBulkComplete: (ids: Set<string>) => void;
 }) {
   const [status, setStatus] = useState<"open" | "done" | "all">("open");
   const [project, setProject] = useState("");
   const [owner, setOwner] = useState("");
   const [groupBy, setGroupBy] = useState<GroupBy>("due");
   const [query, setQuery] = useState("");
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [cursorId, setCursorId] = useState<string | null>(null);
 
-  const filtered = sortByImportance(
-    state.items.filter(
-      (i) =>
-        (status === "all" || i.status === status) &&
-        (!project || i.project === project) &&
-        (!owner || (owner === "__me" ? i.owner === "me" : owner === "__none" ? i.owner === null : i.owner === owner)) &&
-        (!query || i.task.toLowerCase().includes(query.toLowerCase())),
-    ),
-    today,
-  );
+  // Memoised so it is not re-sorted on every keystroke, and so the grouping below
+  // gets a stable array to depend on rather than a fresh one each render.
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sortByImportance(
+      state.items.filter(
+        (i) =>
+          (status === "all" || i.status === status) &&
+          (!project || i.project === project) &&
+          (!owner || (owner === "__me" ? i.owner === "me" : owner === "__none" ? i.owner === null : i.owner === owner)) &&
+          (!q || i.task.toLowerCase().includes(q)),
+      ),
+      today,
+    );
+  }, [state.items, status, project, owner, query, today]);
 
   const groups: Array<[string, ActionItem[]]> = useMemo(() => {
     if (groupBy === "due") {
@@ -482,6 +765,60 @@ function ItemsView({
     for (const i of filtered) map.set(keyOf(i), [...(map.get(keyOf(i)) ?? []), i]);
     return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [filtered, groupBy, today, state.myName]);
+
+  // The order the eye follows down the page, which is what j/k should walk.
+  const visible = useMemo(() => groups.flatMap(([, list]) => list), [groups]);
+
+  // Drop selections and the cursor when filtering hides what they pointed at,
+  // so a bulk action can never touch something that is no longer on screen.
+  useEffect(() => {
+    const ids = new Set(visible.map((i) => i.id));
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => ids.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+    setCursorId((c) => (c && ids.has(c) ? c : null));
+  }, [visible]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!visible.length) return;
+      const at = cursorId ? visible.findIndex((i) => i.id === cursorId) : -1;
+
+      if (e.key === "j" || e.key === "k") {
+        e.preventDefault();
+        const next = e.key === "j" ? Math.min(at + 1, visible.length - 1) : Math.max(at <= 0 ? 0 : at - 1, 0);
+        const id = visible[next].id;
+        setCursorId(id);
+        document.getElementById(`item-${id}`)?.scrollIntoView({ block: "nearest" });
+      } else if (e.key === "x" && at >= 0) {
+        e.preventDefault();
+        if (selectMode) toggleSelect(visible[at].id);
+        else onToggle(visible[at]);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [visible, cursorId, selectMode, onToggle]);
+
+  function toggleSelect(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function leaveSelectMode() {
+    setSelectMode(false);
+    setSelected(new Set());
+  }
+
+  const selection: Selection | undefined = selectMode ? { selected, onToggleSelect: toggleSelect } : undefined;
 
   return (
     <>
@@ -525,14 +862,81 @@ function ItemsView({
           </div>
         </div>
       </div>
+      <div className="actions" style={{ marginBottom: 12 }}>
+        {selectMode ? (
+          <>
+            <button onClick={() => setSelected(new Set(visible.map((i) => i.id)))} disabled={!visible.length}>
+              Select all {visible.length ? `(${visible.length})` : ""}
+            </button>
+            <button onClick={() => setSelected(new Set())} disabled={!selected.size}>Clear</button>
+            <button onClick={leaveSelectMode}>Done selecting</button>
+          </>
+        ) : (
+          <button onClick={() => setSelectMode(true)} disabled={!filtered.length}>Select items</button>
+        )}
+        <span className="muted">Press ? for shortcuts</span>
+      </div>
+
+      {selectMode && selected.size > 0 && (
+        <BulkBar
+          count={selected.size}
+          owners={ownersOf(state.items)}
+          onComplete={() => { onBulkComplete(selected); leaveSelectMode(); }}
+          onDelete={() => { onBulkDelete(selected); leaveSelectMode(); }}
+          onPriority={(p) => { onBulkUpdate(selected, { priority: p }, `Changed priority on ${selected.size} item${selected.size === 1 ? "" : "s"}`); leaveSelectMode(); }}
+          onOwner={(o) => { onBulkUpdate(selected, { owner: o }, `Reassigned ${selected.size} item${selected.size === 1 ? "" : "s"}`); leaveSelectMode(); }}
+        />
+      )}
+
       {!filtered.length && <p className="empty">No items match.</p>}
       {groups.map(([label, list]) => (
         <div className="panel" key={label}>
           <h2>{label} <span className="muted">({list.length})</span></h2>
-          <ItemList items={list} today={today} myName={state.myName} noteById={noteById} onToggle={onToggle} onUpdate={onUpdate} onDelete={onDelete} empty="" />
+          <ItemList
+            items={list} today={today} myName={state.myName} noteById={noteById}
+            onToggle={onToggle} onUpdate={onUpdate} onDelete={onDelete} empty=""
+            selection={selection} cursorId={cursorId}
+          />
         </div>
       ))}
     </>
+  );
+}
+
+/** The bar that appears once items are selected. Every action closes select mode. */
+function BulkBar({
+  count, owners, onComplete, onDelete, onPriority, onOwner,
+}: {
+  count: number; owners: string[];
+  onComplete: () => void; onDelete: () => void;
+  onPriority: (p: Priority) => void; onOwner: (o: string | null) => void;
+}) {
+  return (
+    <div className="panel bulk-bar">
+      <div className="actions">
+        <strong>{count} selected</strong>
+        <button onClick={onComplete}>Mark done</button>
+
+        <label htmlFor="bulk-priority" className="sr-only">Set priority for selected items</label>
+        <select id="bulk-priority" defaultValue="" onChange={(e) => e.target.value && onPriority(e.target.value as Priority)}>
+          <option value="">Set priority...</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+
+        <label htmlFor="bulk-owner" className="sr-only">Set owner for selected items</label>
+        <select id="bulk-owner" defaultValue="" onChange={(e) => { if (e.target.value) onOwner(e.target.value === "__none" ? null : e.target.value === "__me" ? "me" : e.target.value); }}>
+          <option value="">Set owner...</option>
+          <option value="__me">Me</option>
+          <option value="__none">No owner</option>
+          {owners.map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+
+        <button className="danger" onClick={onDelete}>Delete</button>
+      </div>
+      <p className="muted" style={{ margin: "6px 0 0" }}>Any of these can be undone.</p>
+    </div>
   );
 }
 
@@ -571,14 +975,47 @@ function AskView({ state, today, noteById }: { state: AppState; today: string; n
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<AskAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [how, setHow] = useState<"relevance" | "recent">("recent");
   const suggestions = ["What did I promise to do this week?", "What is still waiting on someone else?", "What did we decide about the release?"];
+
+  /**
+   * Picks which notes to send. With cached vectors we embed just the question
+   * and send the closest handful, so a question about something from months ago
+   * still finds it. Without them (no key, or not embedded yet) we send
+   * everything and let the server's character budget trim by recency.
+   */
+  async function pickNotes(question: string): Promise<{ ids: string[] | null; how: "relevance" | "recent" }> {
+    const vectors = state.vectors ?? {};
+    const usable = Object.fromEntries(
+      Object.entries(vectors).filter(([id]) => state.notes.some((n) => n.id === id)).map(([id, nv]) => [id, nv.v]),
+    );
+    if (Object.keys(usable).length < 2) return { ids: null, how: "recent" };
+    try {
+      const res = await fetch("/api/embed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "query", texts: [question] }),
+      });
+      const data = await res.json();
+      if (!data?.ok || !data.vectors?.[0]) return { ids: null, how: "recent" };
+      const ranked = rankByVector(data.vectors[0], usable, 6);
+      // Nothing cleared the relevance floor: fall back rather than send nothing.
+      if (!ranked.length) return { ids: null, how: "recent" };
+      return { ids: ranked.map((r) => r.id), how: "relevance" };
+    } catch {
+      return { ids: null, how: "recent" };
+    }
+  }
 
   async function run(question: string) {
     setQ(question);
     setBusy(true);
     setError(null);
     try {
-      const notes = state.notes.map((n) => ({
+      const picked = await pickNotes(question);
+      setHow(picked.how);
+      const chosen = picked.ids ? state.notes.filter((n) => picked.ids!.includes(n.id)) : state.notes;
+      const notes = chosen.map((n) => ({
         id: n.id, title: n.title, noteDate: n.noteDate, summary: n.summary, text: n.text,
         items: state.items.filter((i) => i.noteId === n.id).map((i) => ({ task: i.task, owner: i.owner === "me" ? state.myName || "me" : i.owner, dueDate: i.dueDate, status: i.status })),
       }));
@@ -596,7 +1033,12 @@ function AskView({ state, today, noteById }: { state: AppState; today: string; n
   return (
     <div className="panel">
       <h2>Ask my notes</h2>
-      <p className="muted">Answers come only from the notes you've saved, with links to the notes used.</p>
+      <p className="muted">
+        Answers come only from the notes you've saved, with links to the notes used.
+        {state.notes.length > 1 && (
+          <> Searched by {how === "relevance" ? "relevance across all your notes" : "most recent notes first"}.</>
+        )}
+      </p>
       <form className="actions" onSubmit={(e) => { e.preventDefault(); if (q.trim()) run(q.trim()); }}>
         <label htmlFor="ask" className="sr-only">Question</label>
         <input id="ask" style={{ flex: 1, minWidth: 220 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. When is the internet bill due?" maxLength={500} />
@@ -606,16 +1048,148 @@ function AskView({ state, today, noteById }: { state: AppState; today: string; n
         {suggestions.map((s) => <button key={s} className="link" onClick={() => run(s)} disabled={busy || !state.notes.length}>{s}</button>)}
       </div>
       {!state.notes.length && <p className="empty">Save some notes first.</p>}
-      {error && <div className="notice error" style={{ marginTop: 12 }}>{error}</div>}
-      {answer && (
-        <div style={{ marginTop: 14 }}>
-          {answer.warning && <div className="notice warn">{answer.warning}</div>}
-          <p className="summary">{answer.answer}</p>
-          {answer.noteIds.length > 0 && (
-            <p className="muted">Based on: {answer.noteIds.map((id) => noteById.get(id)?.title).filter(Boolean).join(", ")}</p>
-          )}
+      {error && <div className="notice error" style={{ marginTop: 12 }} role="alert">{error}</div>}
+      <div aria-live="polite">
+        {answer && (
+          <div style={{ marginTop: 14 }}>
+            {answer.warning && <div className="notice warn">{answer.warning}</div>}
+            {answer.truncatedNotes ? (
+              <div className="notice info">
+                {answer.truncatedNotes} older note{answer.truncatedNotes > 1 ? "s were" : " was"} too long to include, so this answer didn&apos;t see {answer.truncatedNotes > 1 ? "them" : "it"}.
+              </div>
+            ) : null}
+            <p className="summary">{answer.answer}</p>
+            {answer.support.length > 0 && (
+              <>
+                <p className="muted" style={{ marginBottom: 2 }}>Checked against your notes:</p>
+                <ul className="support">
+                  {answer.support.map((s, i) => (
+                    <li key={`${s.noteId}-${i}`}>
+                      <q>{s.quote}</q> <span className="from">— {s.noteTitle}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {answer.noteIds.length > 0 && (
+              <p className="muted">Based on: {answer.noteIds.map((id) => noteById.get(id)?.title).filter(Boolean).join(", ")}</p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Keyboard help ---------- */
+
+const SHORTCUTS: Array<[string, string]> = [
+  ["1 - 5", "Jump to a section"],
+  ["[ / ]", "Previous / next section"],
+  ["n", "Add notes"],
+  ["/", "Search all items"],
+  ["j / k", "Move down / up the item list"],
+  ["x", "Tick the highlighted item off"],
+  ["u  or  \u2318Z", "Undo the last change"],
+  ["?", "Show or hide this list"],
+];
+
+function ShortcutHelp({ onClose }: { onClose: () => void }) {
+  // Esc is handled globally; this traps nothing, so the page stays usable behind it.
+  return (
+    <div className="panel shortcuts" role="dialog" aria-label="Keyboard shortcuts">
+      <div className="actions" style={{ justifyContent: "space-between" }}>
+        <h2 style={{ margin: 0 }}>Keyboard shortcuts</h2>
+        <button className="link" onClick={onClose}>Close</button>
+      </div>
+      <dl className="kbd-list">
+        {SHORTCUTS.map(([keys, what]) => (
+          <div key={keys}>
+            <dt><kbd>{keys}</kbd></dt>
+            <dd>{what}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="muted">Shortcuts are off while you are typing in a field.</p>
+    </div>
+  );
+}
+
+/* ---------- Account and sync ---------- */
+
+function AccountPanel({ sync }: { sync: Sync }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<"in" | "up">("in");
+
+  // Nothing to show when no Supabase project is configured: the app is
+  // local-only in that case and an account box would just be confusing.
+  if (!sync.configured) return null;
+
+  if (!sync.email) {
+    return (
+      <div className="panel account">
+        <h2>Keep your list on every device</h2>
+        <p className="muted">
+          Optional. Without an account everything stays in this browser, exactly as it is now.
+          Sign in and your notes follow you between your phone and laptop.
+        </p>
+        <form
+          className="row"
+          style={{ marginBottom: 8 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!email.trim() || !password) return;
+            void (mode === "in" ? sync.signIn(email.trim(), password) : sync.signUp(email.trim(), password));
+          }}
+        >
+          <div>
+            <label htmlFor="acct-email">Email</label>
+            <input id="acct-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="acct-password">Password</label>
+            <input
+              id="acct-password"
+              type="password"
+              autoComplete={mode === "in" ? "current-password" : "new-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+            <button className="primary" type="submit" disabled={sync.phase === "working" || !email.trim() || !password}>
+              {sync.phase === "working" ? "Working..." : mode === "in" ? "Sign in" : "Create account"}
+            </button>
+            <button type="button" className="link" onClick={() => setMode(mode === "in" ? "up" : "in")}>
+              {mode === "in" ? "Create one" : "I have one"}
+            </button>
+          </div>
+        </form>
+        {sync.message && <div className="notice warn" role="status">{sync.message}</div>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="panel account">
+      <div className="actions" style={{ justifyContent: "space-between" }}>
+        <div>
+          <strong>Synced as {sync.email}</strong>
+          <p className="muted" style={{ margin: "2px 0 0" }}>
+            {sync.phase === "working"
+              ? "Syncing..."
+              : sync.lastSyncedAt
+                ? `Last synced ${new Date(sync.lastSyncedAt).toLocaleTimeString()}`
+                : "Not synced yet"}
+          </p>
         </div>
-      )}
+        <div className="actions">
+          <button onClick={() => void sync.syncNow()} disabled={sync.phase === "working"}>Sync now</button>
+          <button onClick={() => void sync.signOut()}>Sign out</button>
+        </div>
+      </div>
+      {sync.message && <div className="notice warn" role="status" style={{ marginTop: 10, marginBottom: 0 }}>{sync.message}</div>}
     </div>
   );
 }
@@ -625,6 +1199,28 @@ function AskView({ state, today, noteById }: { state: AppState; today: string; n
 function DataFooter({ state, setState }: { state: AppState; setState: (s: AppState) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
+
+  /** Hands the browser a file. Shared by the JSON backup and the calendar export. */
+  function download(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportCalendar() {
+    const ics = buildICS(state.items, {
+      stamp: new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""),
+      noteTitles: new Map(state.notes.map((n) => [n.id, n.title])),
+    });
+    if (!ics) {
+      setMsg("Nothing to export: no item has a due date yet.");
+      return;
+    }
+    download(new Blob([ics], { type: "text/calendar;charset=utf-8" }), `notes-to-next-steps-${todayLocal()}.ics`);
+  }
 
   function exportData() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -652,6 +1248,9 @@ function DataFooter({ state, setState }: { state: AppState; setState: (s: AppSta
     <footer className="foot">
       <span>Your notes are saved in this browser only.</span>
       <button onClick={exportData} disabled={!state.notes.length}>Export</button>
+      <button onClick={exportCalendar} disabled={!state.items.some((i) => i.dueDate)} title="Download deadlines as a calendar file for Google Calendar, Apple Calendar or Outlook">
+        Add to calendar
+      </button>
       <button onClick={() => fileRef.current?.click()}>Import</button>
       <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importData(e.target.files[0])} />
       <button className="danger" disabled={!state.notes.length} onClick={() => window.confirm("Delete all notes and items in this browser?") && setState({ ...EMPTY_STATE, myName: state.myName })}>

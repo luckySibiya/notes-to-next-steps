@@ -1,0 +1,70 @@
+{
+  "noteDate": "2027-01-06",
+  "summary": "Lucky reviewed a call with the bank requiring a new proof of address, planned upcoming personal tasks including booking a restaurant for Mom's birthday, scheduling a car service, reviewing Fiona's CV, paying the internet bill, and considering a cheaper phone contract.",
+  "project": null,
+  "items": [
+    {
+      "task": "Send a new proof of address to the bank",
+      "owner": "me",
+      "dueDate": "2027-01-07",
+      "dueText": "probably tomorrow morning",
+      "priority": "high",
+      "evidence": "I need to send a new one, probably tomorrow morning before work.",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Book the restaurant for Mom's birthday",
+      "owner": "me",
+      "dueDate": "2027-01-10",
+      "dueText": "this week",
+      "priority": "medium",
+      "evidence": "I should book the restaurant this week because last year everything was full.",
+      "flags": [
+        "date-ambiguous"
+      ],
+      "repeat": null
+    },
+    {
+      "task": "Call the dealership to sort out the car service",
+      "owner": "me",
+      "dueDate": "2027-01-11",
+      "dueText": "maybe Monday",
+      "priority": "medium",
+      "evidence": "I'll call the dealership, maybe Monday.",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Review Fiona's CV",
+      "owner": "me",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "medium",
+      "evidence": "Fiona asked if I can review her CV",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Pay the internet bill",
+      "owner": "me",
+      "dueDate": "2027-01-10",
+      "dueText": "due on the 10th",
+      "priority": "high",
+      "evidence": "pay the internet bill, it's due on the 10th.",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Look at moving to a cheaper phone contract",
+      "owner": "me",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "low",
+      "evidence": "I need to look at moving to a cheaper phone contract, not urgent.",
+      "flags": [],
+      "repeat": null
+    }
+  ],
+  "source": "gemini"
+}

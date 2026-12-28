@@ -6,6 +6,12 @@ import { clientKey, rateLimited } from "@/lib/ratelimit";
 export const runtime = "nodejs";
 
 const MAX_NOTES = 200;
+/**
+ * A whole-request ceiling. Each note is already trimmed below, but 200 notes at
+ * the per-note limit is several megabytes, and `buildContext` only ever sends
+ * 30k of it to the model, so there is nothing to gain by accepting more.
+ */
+const MAX_TOTAL_CHARS = 150_000;
 
 export async function POST(req: Request) {
   if (rateLimited(`ask:${clientKey(req)}`)) {
@@ -41,6 +47,11 @@ export async function POST(req: Request) {
           }))
         : [],
     }));
+  const total = safe.reduce((n, s) => n + s.text.length + s.summary.length, 0);
+  if (total > MAX_TOTAL_CHARS) {
+    return NextResponse.json({ error: "That's more note text than this can read at once. Delete or export some older notes." }, { status: 413 });
+  }
+
   const todayISO = isValidISO(today) ? today : new Date().toISOString().slice(0, 10);
   return NextResponse.json(await ask(question.trim(), safe, todayISO));
 }

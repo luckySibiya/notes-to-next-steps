@@ -1,3 +1,5 @@
+import type { Recurrence } from "./recur";
+
 export type Priority = "high" | "medium" | "low";
 export type Status = "open" | "done";
 
@@ -25,9 +27,15 @@ export interface ActionItem {
   evidence: string;
   flags: Flag[];
   createdAt: string;
+  /** Stamped by the database when sync is on; absent for purely local rows. */
+  updatedAt?: string;
   completedAt?: string;
   /** Other notes that raised the same task (set when duplicates are merged). */
   alsoIn?: string[];
+  /** Set when this is an obligation that comes round again, e.g. a monthly contribution. */
+  repeat?: Recurrence | null;
+  /** The item this one rolled forward from, so a repeat keeps its history. */
+  repeatOf?: string;
 }
 
 export interface Note {
@@ -40,6 +48,8 @@ export interface Note {
   summary: string;
   source: "gemini" | "rules";
   createdAt: string;
+  /** Stamped by the database when sync is on; absent for purely local rows. */
+  updatedAt?: string;
 }
 
 /** What the extractor returns for one note, before it is stored. */

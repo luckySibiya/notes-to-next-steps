@@ -1,10 +1,13 @@
 :root {
   --bg: #f6f7f9;
   --panel: #ffffff;
+  --field: #ffffff;
   --text: #1c2230;
   --muted: #5d6677;
   --line: #e2e6ec;
+  --line-strong: #c4cbd6;
   --accent: #2456d6;
+  --accent-strong: #1d47b3;
   --accent-soft: #e8eefc;
   --danger: #c23b3b;
   --danger-soft: #fcebeb;
@@ -12,8 +15,42 @@
   --warn-soft: #fff4dc;
   --ok: #1f7a4d;
   --ok-soft: #e6f4ec;
+  --chip: #eef0f4;
+  --chip-quiet: #f0f0f0;
+  /* Dark enough to clear 4.5:1 on --chip-quiet; 12px chip text is not "large". */
+  --chip-quiet-text: #5c6472;
   --radius: 10px;
   color-scheme: light;
+}
+
+/*
+ * Dark mode follows the system setting. Only the tokens change: every rule below
+ * reads from them, so there is one palette to keep honest rather than two sets of
+ * rules that drift apart.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11151c;
+    --panel: #181d26;
+    --field: #1f252f;
+    --text: #e7eaf0;
+    --muted: #9aa4b5;
+    --line: #2b323e;
+    --line-strong: #3d4653;
+    --accent: #7ba2f5;
+    --accent-strong: #9bb8f8;
+    --accent-soft: #1d2942;
+    --danger: #f08b8b;
+    --danger-soft: #3a2024;
+    --warn: #e5b45f;
+    --warn-soft: #3a2f18;
+    --ok: #6fcf9a;
+    --ok-soft: #16301f;
+    --chip: #262d38;
+    --chip-quiet: #222933;
+    --chip-quiet-text: #8c96a6;
+    color-scheme: dark;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -25,7 +62,8 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
-  font-size: 15px;
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
 }
 
 .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
@@ -33,13 +71,13 @@ body {
 header.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 header.top h1 { font-size: 22px; margin: 0; }
 header.top p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
-.who { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
+.who { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
 .who input { width: 140px; }
 
 nav.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
 nav.tabs button {
   background: none; border: none; border-bottom: 2px solid transparent; padding: 10px 14px; font-size: 15px;
-  color: var(--muted); cursor: pointer; border-radius: 0;
+  color: var(--muted); cursor: pointer; border-radius: 0; min-height: 44px;
 }
 nav.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
 nav.tabs .count { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 0 7px; font-size: 12px; margin-left: 6px; }
@@ -50,7 +88,9 @@ nav.tabs .count { background: var(--accent-soft); color: var(--accent); border-r
 
 label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 input, select, textarea {
-  font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; width: 100%;
+  font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--field); width: 100%;
+  /* 16px or larger, or iOS Safari zooms the page in when the field takes focus. */
+  font-size: 16px;
 }
 textarea { min-height: 220px; resize: vertical; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -58,21 +98,22 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 12px; }
 
 button {
-  font: inherit; border: 1px solid var(--line); background: #fff; color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  min-height: 40px;
 }
-button:hover:not(:disabled) { border-color: #c4cbd6; }
+button:hover:not(:disabled) { border-color: var(--line-strong); }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
-button.primary:hover:not(:disabled) { background: #1d47b3; }
-button.link { border: none; background: none; color: var(--accent); padding: 0; }
+button.primary:hover:not(:disabled) { background: var(--accent-strong); }
+button.link { border: none; background: none; color: var(--accent); padding: 0; min-height: 0; }
 button.danger { color: var(--danger); }
 button:disabled { opacity: 0.55; cursor: default; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { font-size: 12px; border-radius: 999px; padding: 1px 9px; background: #eef0f4; color: var(--muted); white-space: nowrap; }
+.chip { font-size: 12px; border-radius: 999px; padding: 1px 9px; background: var(--chip); color: var(--muted); white-space: nowrap; }
 .chip.me { background: var(--accent-soft); color: var(--accent); }
 .chip.high { background: var(--danger-soft); color: var(--danger); }
-.chip.low { background: #f0f0f0; color: #777; }
+.chip.low { background: var(--chip-quiet); color: var(--chip-quiet-text); }
 .chip.flag { background: var(--warn-soft); color: var(--warn); }
 .chip.late { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
 .chip.soon { background: var(--warn-soft); color: var(--warn); }
@@ -81,13 +122,13 @@ ul.items { list-style: none; margin: 0; padding: 0; }
 ul.items li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
 ul.items li:first-child { border-top: none; }
 ul.items li.done .task { text-decoration: line-through; color: var(--muted); }
-ul.items input[type="checkbox"] { width: 18px; height: 18px; margin-top: 3px; flex: none; }
+ul.items input[type="checkbox"] { width: 20px; height: 20px; margin-top: 3px; flex: none; accent-color: var(--accent); }
 .item-main { flex: 1; min-width: 0; }
-.task { font-weight: 500; }
+.task { font-weight: 500; overflow-wrap: anywhere; }
 .meta { margin-top: 4px; }
-.evidence { font-size: 13px; color: var(--muted); margin-top: 4px; font-style: italic; }
+.evidence { font-size: 13px; color: var(--muted); margin-top: 4px; font-style: italic; overflow-wrap: anywhere; }
 .item-side { display: flex; gap: 6px; align-items: center; }
-.item-side select { width: auto; padding: 4px 6px; font-size: 13px; }
+.item-side select { width: auto; padding: 4px 6px; font-size: 13px; min-height: 36px; }
 
 .notice { padding: 10px 12px; border-radius: 8px; font-size: 14px; margin-bottom: 12px; }
 .notice.warn { background: var(--warn-soft); color: var(--warn); }
@@ -96,7 +137,7 @@ ul.items input[type="checkbox"] { width: 18px; height: 18px; margin-top: 3px; fl
 .notice.info { background: var(--accent-soft); color: var(--accent); }
 
 .empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
-.summary { white-space: pre-wrap; }
+.summary { white-space: pre-wrap; overflow-wrap: anywhere; }
 .muted { color: var(--muted); font-size: 13px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
@@ -104,10 +145,72 @@ ul.items input[type="checkbox"] { width: 18px; height: 18px; margin-top: 3px; fl
 .stat span { font-size: 13px; color: var(--muted); }
 
 .review-edit { display: grid; grid-template-columns: 1fr 140px 150px 110px; gap: 6px; margin-top: 6px; }
-.review-edit input, .review-edit select { padding: 4px 8px; font-size: 13px; }
-@media (max-width: 640px) { .review-edit { grid-template-columns: 1fr 1fr; } }
+.review-edit input, .review-edit select { padding: 4px 8px; }
+
+.chip.repeat { background: var(--accent-soft); color: var(--accent); }
+
+/* Undo sits inline rather than floating, so it cannot cover anything. */
+.notice.undo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.notice.undo button.link { color: inherit; font-weight: 600; text-decoration: underline; }
+.notice.undo button.link.muted-btn { font-weight: 400; opacity: 0.75; }
+
+.bulk-bar { border-color: var(--accent); }
+.bulk-bar select { width: auto; }
+
+/* The j/k cursor. Marked with a bar rather than a fill so it reads as position,
+   not selection, which is a separate thing in this list. */
+ul.items li.cursor { box-shadow: inset 3px 0 0 var(--accent); padding-left: 8px; border-radius: 4px; }
+
+.shortcuts { border-color: var(--accent); }
+.kbd-list { margin: 10px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 16px; }
+.kbd-list > div { display: flex; gap: 10px; align-items: baseline; }
+.kbd-list dt { margin: 0; flex: none; min-width: 72px; }
+.kbd-list dd { margin: 0; color: var(--muted); font-size: 14px; }
+kbd {
+  font: inherit; font-size: 12px; background: var(--chip); border: 1px solid var(--line);
+  border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; white-space: nowrap;
+}
+
+/* The lines the model says it relied on, shown so an answer can be checked at a glance. */
+.support { margin: 10px 0 0; padding: 0; list-style: none; border-left: 2px solid var(--line); }
+.support li { padding: 2px 0 2px 10px; font-size: 13px; color: var(--muted); }
+.support q { font-style: italic; overflow-wrap: anywhere; }
+.support .from { white-space: nowrap; }
 
 details.note summary { cursor: pointer; font-weight: 600; }
-details.note pre { white-space: pre-wrap; font-family: inherit; background: var(--bg); padding: 10px; border-radius: 8px; font-size: 13px; }
+details.note pre { white-space: pre-wrap; font-family: inherit; background: var(--bg); padding: 10px; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere; }
 footer.foot { margin-top: 28px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 13px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .wrap { padding: 16px 12px 48px; }
+  header.top h1 { font-size: 20px; }
+  .who { width: 100%; }
+  .who input { flex: 1; width: auto; min-width: 0; }
+  nav.tabs { gap: 0; }
+  nav.tabs button { padding: 10px 10px; font-size: 14px; }
+  .panel { padding: 13px; }
+
+  /* The task keeps the full width; priority and delete drop onto their own row,
+     indented to line up under the task rather than the checkbox. */
+  ul.items li { flex-wrap: wrap; }
+  .item-side { width: 100%; padding-left: 30px; }
+  /* It has its own row here, so it can take the full 16px and avoid the iOS zoom. */
+  .item-side select { font-size: 16px; }
+
+  .review-edit { grid-template-columns: 1fr 1fr; }
+  .review-edit > :first-child { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Dictation */
+.dictating { display: flex; align-items: center; gap: 8px; }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); flex: none; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+/* Account panel sits below the work, not above it: sync is optional here. */
+.panel.account { border-style: dashed; }
+.panel.account h2 { margin-bottom: 4px; }

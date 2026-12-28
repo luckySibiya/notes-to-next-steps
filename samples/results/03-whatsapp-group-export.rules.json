@@ -1,8 +1,18 @@
 {
   "noteDate": "2026-12-28",
-  "summary": "the year-end function is happening 🎉 date is Saturday 9 January at Peterskraal. we need a venue deposit, food, music and transport sorted. 6 action items found.",
+  "summary": "the year-end function is happening 🎉 date is Saturday 9 January at Peterskraal. we need a venue deposit, food, music and transport sorted. 7 action items found.",
   "project": null,
   "items": [
+    {
+      "task": "Need a venue deposit, food, music and transport sorted",
+      "owner": null,
+      "dueDate": null,
+      "dueText": null,
+      "priority": "medium",
+      "evidence": "we need a venue deposit, food, music and transport sorted",
+      "flags": [],
+      "repeat": null
+    },
     {
       "task": "Handle the DJ, will confirm with him",
       "owner": "Bongani",
@@ -10,7 +20,8 @@
       "dueText": "by Wednesday",
       "priority": "high",
       "evidence": "I can handle the DJ, will confirm with him by Wednesday",
-      "flags": []
+      "flags": [],
+      "repeat": null
     },
     {
       "task": "Do the transport: a taxi for about 20 people",
@@ -19,7 +30,8 @@
       "dueText": null,
       "priority": "medium",
       "evidence": "Lucky can you do the transport? a taxi for about 20 people",
-      "flags": []
+      "flags": [],
+      "repeat": null
     },
     {
       "task": "Get 2 quotes and share them here",
@@ -28,25 +40,28 @@
       "dueText": "the 3rd",
       "priority": "medium",
       "evidence": "yes no problem, I'll get 2 quotes and share them here before the 3rd",
-      "flags": []
+      "flags": [],
+      "repeat": null
     },
     {
-      "task": "Call Mama Dlamini for the catering quote, she was good at the wedding",
+      "task": "Call Mama Dlamini for the catering quote",
       "owner": "Mpho",
       "dueDate": null,
       "dueText": null,
       "priority": "medium",
       "evidence": "Mpho please call Mama Dlamini for the catering quote, she was good at the wedding",
-      "flags": []
+      "flags": [],
+      "repeat": null
     },
     {
-      "task": "EVERYONE must pay their R350 contribution by 2 January, no excuses this year",
+      "task": "EVERYONE must pay their R350 contribution, no excuses this year",
       "owner": null,
       "dueDate": "2027-01-02",
       "dueText": "2 January",
       "priority": "high",
       "evidence": "EVERYONE must pay their R350 contribution by 2 January, no excuses this year",
-      "flags": []
+      "flags": [],
+      "repeat": null
     },
     {
       "task": "Send the account details",
@@ -55,7 +70,8 @@
       "dueText": null,
       "priority": "high",
       "evidence": "someone must pay the venue deposit of R1500, I'll send the account details",
-      "flags": []
+      "flags": [],
+      "repeat": null
     }
   ],
   "source": "rules"

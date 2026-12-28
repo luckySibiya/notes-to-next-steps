@@ -5,6 +5,7 @@
  * anything we cannot confirm from the note itself is removed or flagged.
  */
 import { findDate, isValidISO, resolvePhrase } from "./dates";
+import { detectRecurrence, type Recurrence } from "./recur";
 import type { Flag, Priority } from "./types";
 
 export interface RawItem {
@@ -24,6 +25,8 @@ export interface CleanItem {
   priority: Priority;
   evidence: string;
   flags: Flag[];
+  /** Worked out from the note's own words, not from the model. */
+  repeat: Recurrence | null;
 }
 
 const FIRST_PERSON = /^(i|me|myself|my|mine|self|yours truly)$/i;
@@ -137,6 +140,8 @@ export function cleanItem(raw: RawItem, noteText: string, noteDate: string, myNa
     priority: cleanPriority(raw.priority),
     evidence: evidence.slice(0, 300),
     flags,
+    // Derived from the note like the due date is, rather than taken on the model's word.
+    repeat: detectRecurrence(evidence || task),
   };
 }
 

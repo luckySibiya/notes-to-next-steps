@@ -1,0 +1,78 @@
+{
+  "noteDate": "2027-01-04",
+  "summary": "During the sprint planning meeting, the team reviewed the previous sprint and discussed ongoing issues with Android payments and crashes. They decided to migrate push notifications to Firebase and target a Play Store test release for Friday. Action items were assigned to various team members for bug fixes, migrations, and documentation.",
+  "project": "Sprint Planning",
+  "items": [
+    {
+      "task": "Fix the Android payment crash",
+      "owner": "Thabo",
+      "dueDate": "2027-01-06",
+      "dueText": "by Wednesday",
+      "priority": "high",
+      "evidence": "Thabo to fix the Android payment crash by Wednesday.",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Write the migration plan for push notifications",
+      "owner": "Naledi",
+      "dueDate": "2027-01-07",
+      "dueText": "before Thursday's check-in",
+      "priority": "high",
+      "evidence": "Naledi will write the migration plan for push notifications before Thursday's check-in.",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Send the new brand colours and the app store screenshots",
+      "owner": "Sipho",
+      "dueDate": "2027-01-08",
+      "dueText": "end of the week",
+      "priority": "medium",
+      "evidence": "Sipho needs to send us the new brand colours and the app store screenshots. He said \"end of the week\".",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Update the API docs for the new delivery-status endpoint",
+      "owner": "me",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "medium",
+      "evidence": "I'll update the API docs for the new delivery-status endpoint.",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Renew the SSL certificate on the staging server",
+      "owner": null,
+      "dueDate": null,
+      "dueText": null,
+      "priority": "medium",
+      "evidence": "Someone has to renew the SSL certificate on the staging server, it expires on 12 January.",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Book a demo with the client",
+      "owner": null,
+      "dueDate": "2027-01-12",
+      "dueText": "for next Tuesday",
+      "priority": "medium",
+      "evidence": "Book a demo with the client for next Tuesday.",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Add dark mode for the driver app",
+      "owner": null,
+      "dueDate": null,
+      "dueText": null,
+      "priority": "low",
+      "evidence": "Nice to have: dark mode for the driver app, if time.",
+      "flags": [],
+      "repeat": null
+    }
+  ],
+  "source": "gemini"
+}

@@ -4,6 +4,7 @@
  * Pure functions so they are easy to test.
  */
 import { daysBetween } from "./dates";
+import { nextDueAfter } from "./recur";
 import type { ActionItem, Priority } from "./types";
 import { normaliseSpace } from "./validate";
 
@@ -112,6 +113,46 @@ export function mergeItems(existing: ActionItem[], incoming: ActionItem[], thres
     twin.alsoIn = Array.from(new Set([...(twin.alsoIn ?? []), item.noteId]));
   }
   return { items: result, merged };
+}
+
+/**
+ * Ticking off a repeating item closes this occurrence and opens the next one,
+ * so the obligation stays on the list without the completed one disappearing
+ * from the "done this week" count. A one-off item just changes status.
+ *
+ * Returns the full new list plus the occurrence that was created, if any.
+ */
+export function completeItem(
+  items: ActionItem[],
+  id: string,
+  todayISO: string,
+  nowISO: string,
+  makeId: () => string,
+): { items: ActionItem[]; spawned: ActionItem | null } {
+  const item = items.find((i) => i.id === id);
+  if (!item) return { items, spawned: null };
+
+  // Un-ticking is always just a status change; we never unwind a rolled-forward item.
+  if (item.status === "done") {
+    return { items: items.map((i) => (i.id === id ? { ...i, status: "open" as const, completedAt: undefined } : i)), spawned: null };
+  }
+
+  const done = { ...item, status: "done" as const, completedAt: nowISO };
+  const next = item.repeat && item.dueDate ? nextDueAfter(item.dueDate, item.repeat, todayISO) : null;
+  if (!next) return { items: items.map((i) => (i.id === id ? done : i)), spawned: null };
+
+  const spawned: ActionItem = {
+    ...item,
+    id: makeId(),
+    status: "open",
+    completedAt: undefined,
+    dueDate: next,
+    // The words that set the original date ("by the 2nd") no longer describe this one.
+    dueText: null,
+    repeatOf: item.repeatOf ?? item.id,
+    createdAt: nowISO,
+  };
+  return { items: [...items.map((i) => (i.id === id ? done : i)), spawned], spawned };
 }
 
 export function projectsOf(items: ActionItem[]): string[] {

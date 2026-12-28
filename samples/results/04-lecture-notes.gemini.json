@@ -1,0 +1,18 @@
+{
+  "noteDate": "2027-02-10",
+  "summary": "These study notes cover activity-based costing (ABC), explaining its steps, an example calculation, pros and cons, and contrast it with traditional costing. It was noted that the upcoming assignment will cover these topics.",
+  "project": "Activity-based costing",
+  "items": [
+    {
+      "task": "Submit the assignment on the portal",
+      "owner": null,
+      "dueDate": "2027-02-24",
+      "dueText": "by 24 Feb",
+      "priority": "medium",
+      "evidence": "Submit on the portal by 24 Feb.",
+      "flags": [],
+      "repeat": null
+    }
+  ],
+  "source": "gemini"
+}

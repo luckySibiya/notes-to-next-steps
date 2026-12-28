@@ -10,7 +10,8 @@
       "dueText": "24 Feb",
       "priority": "medium",
       "evidence": "Submit on the portal by 24 Feb.",
-      "flags": []
+      "flags": [],
+      "repeat": null
     }
   ],
   "source": "rules"

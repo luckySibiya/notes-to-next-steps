@@ -1,8 +1,18 @@
 {
   "noteDate": "2027-01-04",
-  "summary": "Present: Lucky, Thabo, Naledi, Sipho (client side). Recap: last sprint shipped the driver sign-up flow. 6 action items found.",
+  "summary": "Present: Lucky, Thabo, Naledi, Sipho (client side). last sprint shipped the driver sign-up flow. 7 action items found.",
   "project": null,
   "items": [
+    {
+      "task": "Release to the Play Store testing track if QA passes",
+      "owner": null,
+      "dueDate": "2027-01-08",
+      "dueText": "on Friday",
+      "priority": "medium",
+      "evidence": "Release to the Play Store testing track on Friday if QA passes.",
+      "flags": [],
+      "repeat": null
+    },
     {
       "task": "Fix the Android payment crash",
       "owner": "Thabo",
@@ -10,16 +20,18 @@
       "dueText": "by Wednesday",
       "priority": "high",
       "evidence": "Thabo to fix the Android payment crash by Wednesday.",
-      "flags": []
+      "flags": [],
+      "repeat": null
     },
     {
-      "task": "Write the migration plan for push notifications before Thursday's check-in",
+      "task": "Write the migration plan for push notifications 's check-in",
       "owner": "Naledi",
       "dueDate": "2027-01-07",
       "dueText": "before Thursday",
       "priority": "medium",
       "evidence": "Naledi will write the migration plan for push notifications before Thursday's check-in.",
-      "flags": []
+      "flags": [],
+      "repeat": null
     },
     {
       "task": "Send us the new brand colours and the app store screenshots",
@@ -28,7 +40,8 @@
       "dueText": null,
       "priority": "medium",
       "evidence": "Sipho needs to send us the new brand colours and the app store screenshots.",
-      "flags": []
+      "flags": [],
+      "repeat": null
     },
     {
       "task": "Update the API docs for the new delivery-status endpoint",
@@ -37,16 +50,18 @@
       "dueText": null,
       "priority": "medium",
       "evidence": "I'll update the API docs for the new delivery-status endpoint.",
-      "flags": []
+      "flags": [],
+      "repeat": null
     },
     {
-      "task": "Someone has to renew the SSL certificate on the staging server, it expires",
+      "task": "Someone has to renew the SSL certificate on the staging server",
       "owner": null,
       "dueDate": "2027-01-12",
       "dueText": "12 January",
       "priority": "medium",
       "evidence": "Someone has to renew the SSL certificate on the staging server, it expires on 12 January.",
-      "flags": []
+      "flags": [],
+      "repeat": null
     },
     {
       "task": "Book a demo with the client",
@@ -55,7 +70,8 @@
       "dueText": "next Tuesday",
       "priority": "medium",
       "evidence": "Book a demo with the client for next Tuesday.",
-      "flags": []
+      "flags": [],
+      "repeat": null
     }
   ],
   "source": "rules"

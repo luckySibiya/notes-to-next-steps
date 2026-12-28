@@ -1,0 +1,48 @@
+{
+  "noteDate": "2026-12-28",
+  "summary": "The team is organizing the year-end function scheduled for Saturday 9 January at Peterskraal. They discussed responsibilities for the DJ, transport, catering, and the R350 individual contributions.",
+  "project": "Year-end function",
+  "items": [
+    {
+      "task": "Confirm with the DJ",
+      "owner": "Bongani",
+      "dueDate": "2026-12-30",
+      "dueText": "by Wednesday",
+      "priority": "high",
+      "evidence": "I can handle the DJ, will confirm with him by Wednesday",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Get 2 quotes for transport and share them",
+      "owner": "me",
+      "dueDate": "2027-01-03",
+      "dueText": "before the 3rd",
+      "priority": "medium",
+      "evidence": "I'll get 2 quotes and share them here before the 3rd",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Call Mama Dlamini for the catering quote",
+      "owner": "Mpho",
+      "dueDate": null,
+      "dueText": null,
+      "priority": "medium",
+      "evidence": "Mpho please call Mama Dlamini for the catering quote",
+      "flags": [],
+      "repeat": null
+    },
+    {
+      "task": "Pay R350 contribution",
+      "owner": null,
+      "dueDate": "2027-01-02",
+      "dueText": "by 2 January",
+      "priority": "high",
+      "evidence": "EVERYONE must pay their R350 contribution by 2 January",
+      "flags": [],
+      "repeat": null
+    }
+  ],
+  "source": "gemini"
+}
