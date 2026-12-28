@@ -461,3 +461,14 @@ ul.items li.done .task-button { text-decoration: line-through; color: var(--mute
   .review-edit > :first-child { grid-column: 1 / -1; }
   .review-edit > :nth-child(4) { grid-column: 1 / -1; }
 }
+
+/* iPhone SE (375px) could not fit the tagline, the name field and the full
+   model name on one screen, which pushed the first-run button under the tab
+   bar. The welcome panel already says what the tagline says. */
+.ai-short { display: none; }
+@media (max-width: 640px) {
+  .tagline { display: none; }
+  .ai-long { display: none; }
+  .ai-short { display: inline; }
+  .who input { min-width: 7.5rem; }
+}

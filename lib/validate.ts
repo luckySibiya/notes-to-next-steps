@@ -36,8 +36,12 @@ export function normaliseSpace(s: string): string {
   return s
     .toLowerCase()
     .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201c\u201d]/g, '"')
-    .replace(/[^\p{L}\p{N}'"/:.-]+/gu, " ")
+    // Quotation marks are dropped rather than kept. A model asked to quote a
+    // line often wraps the whole thing in quotes, and keeping them meant
+    // `"thabo` never matched `thabo`, so a perfectly good verbatim quote was
+    // rejected and the answer was marked unverified.
+    .replace(/[\u201c\u201d"]/g, " ")
+    .replace(/[^\p{L}\p{N}'/:.-]+/gu, " ")
     .trim();
 }
 

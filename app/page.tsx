@@ -172,7 +172,10 @@ export default function Home() {
           />
           {aiStatus && (
             <span className={`ai-status ${aiStatus.ai === "gemini" ? "on" : "off"}`} title={aiStatus.ai === "gemini" ? "Notes are read by Gemini, then checked" : "No AI key set: using the built-in rules"}>
-              {aiStatus.ai === "gemini" ? `AI: ${aiStatus.model}` : "AI off: rules"}
+              {/* The full model name does not fit beside the name field on a
+                  375px screen, and the short form says the same thing. */}
+              <span className="ai-long">{aiStatus.ai === "gemini" ? `AI: ${aiStatus.model}` : "AI off: rules"}</span>
+              <span className="ai-short">{aiStatus.ai === "gemini" ? "Gemini" : "No AI"}</span>
             </span>
           )}
         </div>

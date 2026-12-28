@@ -38,6 +38,7 @@ export function AddView({ state, today, onSave, goToday, autoSample, onSampleUse
   const [saved, setSaved] = useState<string | null>(null);
   const [samples, setSamples] = useState<SampleNote[]>([]);
   const resultRef = useRef<HTMLDivElement>(null);
+  const busyRef = useRef<HTMLDivElement>(null);
 
   // Dictation appends to whatever is already in the box, so you can talk, stop,
   // fix a word by hand, and carry on.
@@ -82,6 +83,9 @@ export function AddView({ state, today, onSave, goToday, autoSample, onSampleUse
 
   async function analyse() {
     setBusy(true);
+    // The form is taller than a phone screen, so without this the loading panel
+    // and then the result appear below the fold and the tap looks ignored.
+    setTimeout(() => busyRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     setError(null);
     setSaved(null);
     try {
@@ -208,7 +212,7 @@ export function AddView({ state, today, onSave, goToday, autoSample, onSampleUse
       </div>
 
       {busy && (
-        <div className="panel" aria-live="polite">
+        <div className="panel" aria-live="polite" ref={busyRef}>
           <h2>Reading your notes…</h2>
           <ul className="skeleton" aria-hidden="true">
             <li /><li /><li />

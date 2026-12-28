@@ -82,3 +82,44 @@ describe("quoteInText", () => {
     expect(quoteInText("Sipho will design the new onboarding screens", NOTE)).toBe(false);
   });
 });
+
+describe("matching a quote against the note it came from", () => {
+  const note = [
+    "Sprint planning, delivery app",
+    "",
+    "- Thabo to fix the Android payment crash by Wednesday.",
+    "- Naledi will write the migration plan before Thursday\u2019s check-in.",
+    "- Pay the internet bill, it's due on the 10th.",
+  ].join("\n");
+
+  it("accepts the model's quote however it decorates it", () => {
+    // Each of these is the same line, written the way a model actually returns it.
+    expect(quoteInText("- Thabo to fix the Android payment crash by Wednesday.", note)).toBe(true);
+    expect(quoteInText("Thabo to fix the Android payment crash by Wednesday.", note)).toBe(true);
+    expect(quoteInText("THABO TO FIX THE ANDROID PAYMENT CRASH BY WEDNESDAY.", note)).toBe(true);
+    expect(quoteInText("Thabo  to   fix the Android payment  crash by Wednesday.", note)).toBe(true);
+    expect(quoteInText("Thabo to fix the Android payment crash...", note)).toBe(true);
+  });
+
+  it("accepts a quote the model wrapped in quotation marks", () => {
+    // This is the one that broke in use: the surrounding quotes stayed in the
+    // normalised text, so a verbatim quote was reported as unverifiable and a
+    // correct answer came back marked "couldn't be matched to your notes".
+    expect(quoteInText('"Thabo to fix the Android payment crash by Wednesday."', note)).toBe(true);
+    expect(quoteInText("\u201cThabo to fix the Android payment crash by Wednesday.\u201d", note)).toBe(true);
+  });
+
+  it("treats curly and straight apostrophes as the same character", () => {
+    expect(quoteInText("Naledi will write the migration plan before Thursday's check-in.", note)).toBe(true);
+    expect(quoteInText("Naledi will write the migration plan before Thursday\u2019s check-in.", note)).toBe(true);
+  });
+
+  it("still refuses something the note does not say", () => {
+    expect(quoteInText("Thabo to fix the iOS payment crash by Friday and call the bank.", note)).toBe(false);
+    expect(quoteInText("Rent of R4,500 is due to the landlord.", note)).toBe(false);
+  });
+
+  it("refuses a reordering, because that is a paraphrase and not a quote", () => {
+    expect(quoteInText("Fix by Wednesday the Android payment crash", note)).toBe(false);
+  });
+});

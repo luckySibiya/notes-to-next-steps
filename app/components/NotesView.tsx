@@ -14,7 +14,7 @@ export function NotesView({ state, onDelete }: { state: AppState; onDelete: (id:
         return (
           <div className="panel" key={n.id}>
             <details className="note">
-              <summary>{n.title} <span className="muted note-meta">· {formatDate(n.noteDate)}{n.project ? ` · ${n.project}` : ""} · {done}/{items.length} done</span></summary>
+              <summary>{n.title} <span className="muted note-meta">{formatDate(n.noteDate)}{n.project ? ` · ${n.project}` : ""} · {done}/{items.length} done</span></summary>
               <h3>Summary</h3>
               <p className="summary">{n.summary}</p>
               <h3>Original notes</h3>
