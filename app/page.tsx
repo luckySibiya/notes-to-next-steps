@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ActionItem, Extraction, Flag, Note, Priority } from "@/lib/types";
 import { EMPTY_STATE, loadState, newId, parseState, saveState, type AppState } from "@/lib/store";
 import { formatDue, isValidISO } from "@/lib/dates";
@@ -22,6 +22,18 @@ const TABS: Array<[Tab, string]> = [
   ["notes", "Notes"],
   ["ask", "Ask my notes"],
 ];
+
+// Shown on the phone tab bar, where a label alone is too small to tap with confidence.
+const icon = (d: string) => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+);
+const TAB_ICONS: Record<Tab, ReactNode> = {
+  today: icon("M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4 7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"),
+  add: icon("M12 5v14M5 12h14"),
+  items: icon("M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"),
+  notes: icon("M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"),
+  ask: icon("M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16h.01"),
+};
 
 const FLAG_TEXT: Record<Flag, string> = {
   "owner-not-in-note": "AI named an owner who isn't in the note, so it was removed",
@@ -266,30 +278,24 @@ export default function Home() {
   return (
     <div className="wrap">
       <header className="top">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M5 7h9M5 12h6M5 17h5" />
-              <path d="m14 15 2.5 2.5L21 12" />
-            </svg>
-          </span>
-          <div>
-            <h1>Notes to Next Steps</h1>
-            <p>Paste messy notes. Get a summary and action items. Keep every task in one place.</p>
-          </div>
+        <div className="masthead">
+          <h1>
+            Notes <span className="to" aria-hidden="true">&rarr;</span><span className="sr-only">to</span> <em>Next Steps</em>
+          </h1>
+          <p className="dateline" suppressHydrationWarning>{new Date(`${today}T12:00:00`).toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
+        <p className="tagline">Paste messy notes. Get a summary and action items. Keep every task in one place.</p>
         <div className="who">
-          <label htmlFor="myname" className="sr-only">Your name</label>
-          <span>I am</span>
+          <label htmlFor="myname">I am</label>
           <input
             id="myname"
-            placeholder="Your name"
+            placeholder="your name"
             value={state.myName}
             onChange={(e) => setState((s) => ({ ...s, myName: e.target.value, myNameUpdatedAt: new Date().toISOString() }))}
             title="Tasks for this name count as yours in Today's plan"
           />
           {aiStatus && (
-            <span className={`chip ai-status ${aiStatus.ai === "gemini" ? "on" : "off"}`} title={aiStatus.ai === "gemini" ? "Notes are read by Gemini, then checked" : "No AI key set: using the built-in rules"}>
+            <span className={`ai-status ${aiStatus.ai === "gemini" ? "on" : "off"}`} title={aiStatus.ai === "gemini" ? "Notes are read by Gemini, then checked" : "No AI key set: using the built-in rules"}>
               {aiStatus.ai === "gemini" ? `AI: ${aiStatus.model}` : "AI off: rules"}
             </span>
           )}
@@ -331,7 +337,8 @@ export default function Home() {
                 document.getElementById(`tab-${next}`)?.focus();
               }}
             >
-              {label}
+              <span className="tab-icon" aria-hidden="true">{TAB_ICONS[key]}</span>
+              <span className="tab-label">{label}</span>
               {key === "items" && openCount > 0 && <span className="count">{openCount}</span>}
             </button>
           ))}
