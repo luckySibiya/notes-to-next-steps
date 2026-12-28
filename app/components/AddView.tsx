@@ -21,7 +21,12 @@ interface Draft {
   item: Extraction["items"][number];
 }
 
-export function AddView({ state, today, onSave, goToday }: { state: AppState; today: string; onSave: (n: Note, i: ActionItem[]) => number; goToday: () => void }) {
+export function AddView({ state, today, onSave, goToday, autoSample, onSampleUsed }: {
+  state: AppState; today: string; onSave: (n: Note, i: ActionItem[]) => number; goToday: () => void;
+  /** Set when the first-run panel asked for a sample to be loaded and run. */
+  autoSample?: boolean;
+  onSampleUsed?: () => void;
+}) {
   const [title, setTitle] = useState("");
   const [project, setProject] = useState("");
   const [noteDate, setNoteDate] = useState(today);
@@ -44,6 +49,27 @@ export function AddView({ state, today, onSave, goToday }: { state: AppState; to
   useEffect(() => {
     fetch("/api/samples").then((r) => r.json()).then((s) => Array.isArray(s) && setSamples(s)).catch(() => {});
   }, []);
+
+  // "Try it with a sample note" from the first-run panel: load the first sample
+  // and read it straight away, so a new visitor sees a real result rather than
+  // a filled-in form they still have to act on. Only ever runs once.
+  const sampleRan = useRef(false);
+  useEffect(() => {
+    if (!autoSample || sampleRan.current || !samples.length) return;
+    sampleRan.current = true;
+    loadSample(samples[0]);
+    pendingRun.current = true;
+    onSampleUsed?.();
+  }, [autoSample, samples, onSampleUsed]);
+
+  // loadSample only fills the form; the text it set is not readable until the
+  // next render, so the run waits for it rather than firing on stale state.
+  const pendingRun = useRef(false);
+  useEffect(() => {
+    if (!pendingRun.current || !text.trim() || busy) return;
+    pendingRun.current = false;
+    void analyse();
+  }, [text, busy]);
 
   function loadSample(s: SampleNote) {
     setTitle(s.title);
@@ -180,6 +206,15 @@ export function AddView({ state, today, onSave, goToday }: { state: AppState; to
           </div>
         )}
       </div>
+
+      {busy && (
+        <div className="panel" aria-live="polite">
+          <h2>Reading your notes…</h2>
+          <ul className="skeleton" aria-hidden="true">
+            <li /><li /><li />
+          </ul>
+        </div>
+      )}
 
       {result && (
         <div className="panel" ref={resultRef}>

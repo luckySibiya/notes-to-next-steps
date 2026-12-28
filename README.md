@@ -13,9 +13,8 @@ Built by Lucky Sibiya for The Innoverse Junior Developer mini project.
 3. **Keep you organised.** One list across all notes: a ranked "Focus today", a "Waiting on others" nudge list, a "Needs details" list for anything the AI couldn't confirm, plus filtering, search and grouping. The same task raised in two notes merges into one.
 4. **Ask my notes.** "What did I promise to do this week?" — answered only from your saved notes, with the lines it relied on shown underneath.
 
-Smaller things: repeating items (a monthly contribution rolls forward when you tick it off), calendar export, dictation, undo on anything destructive, and keyboard shortcuts (`?` to see them).
+Smaller things: repeating items (a monthly contribution rolls forward when you tick it off), calendar export, dictation, and undo on anything destructive.
 
-> **Accounts and sync are experimental and off by default.** The merge logic is written and tested, but it has never run against a live Supabase project. Everything else here works as described.
 
 ## How to run it
 
@@ -30,7 +29,7 @@ npm run dev                  # open http://localhost:3000
 Free Gemini key at https://aistudio.google.com/apikey. **The app also runs with no key at all** — it switches to a built-in rule-based parser and shows "AI off: rules" in the header.
 
 ```bash
-npm test               # 128 tests
+npm test               # 125 tests
 npm run eval           # scores extraction against 33 labelled notes (-- --rules for the no-key engine)
 npm run try-samples    # runs samples/ and saves output to samples/results/
 npm run typecheck
@@ -54,15 +53,9 @@ Output for both engines is saved in `samples/results/`.
 
 ### What Gemini did with them
 
-Run on `gemini-3.5-flash-lite`. Where the model clearly beats my rules:
+Run on `gemini-3.5-flash-lite`; full output for both engines is in `samples/results/`. Where the model clearly beats my rules: it resolves "I need to send a new one" into "Send a new proof of address to the bank" using context from earlier sentences; it reads a deadline that sits in the sentence *after* the task; it left the venue deposit out of the WhatsApp chat because a later message says it is being paid; and it ignored the planted injection. It also declined to date a task where the note says the certificate "expires on 12 January" — an expiry is not a deadline, and my rules got that wrong where the model got it right.
 
-- **It uses context the rules can't.** "I need to send a new one" became "Send a new proof of address to the bank"; "review her CV" became "Review Fiona's CV".
-- **It reads a deadline from the next sentence.** Sipho's task is in one sentence and "he said end of the week" in another.
-- **It knows when something is already handled.** In the WhatsApp chat it returned four items and left out the venue deposit, because a later message says it's being paid. The rules parser still lists it.
-- **It ignored the planted injection.**
-- **It declined a date that isn't a deadline.** The note says the SSL certificate "expires on 12 January" — an expiry, not a due date — so Gemini left the task undated. My rules used the 12th. The model is right and my rules are wrong.
-
-And the checking caught it over-reaching once: for "I should book the restaurant this week" Gemini returned 10 January. "This week" isn't a day my date code can pin down, so the item keeps Gemini's date but carries a **vague date** flag and lands in "Needs details". That is the whole design working on a real note — the model's answer is shown, but not passed off as confirmed.
+The checking caught it over-reaching once: for "I should book the restaurant this week" Gemini returned 10 January. "This week" is not a day my date code can pin down, so the item keeps Gemini's date but carries a **vague date** flag and lands in "Needs details". That is the whole design working on a real note.
 
 ## Decisions and why
 
@@ -72,7 +65,7 @@ And the checking caught it over-reaching once: for "I should book the restaurant
 - **"Ask my notes" is checked the same way** (`checkSupport` in `lib/ask.ts`). The model must quote the lines it used and name the note each came from; quotes that aren't there — or are real but credited to the wrong note — are dropped. If nothing survives, the answer still shows but is marked unverified rather than passed off as fact.
 - **No owner or no date is a normal answer, not an error.** The brief says "where the text gives them", so the model returns null rather than guessing.
 - **A rule-based fallback** (`lib/rules.ts`). No key, a rate limit, or broken JSON and the app still works, and says why it fell back.
-- **Data stays in the browser (localStorage).** No database, free to host, and my notes don't sit on someone else's server. Export/Import covers backups. The optional Supabase sync is a deliberate trade against that, which is why it's off by default.
+- **Data stays in the browser (localStorage).** No database, no accounts, free to host, and my notes don't sit on someone else's server. The cost is that notes live in one browser, so there is Export/Import and the app says how long it has been since the last backup.
 - **Ranking is simple and explainable.** priority (high 3, medium 2, low 1) + urgency (overdue 4, today 3.5, tomorrow 2.5, this week 1.5) + 1 if it's mine. I chose a formula I can explain over a clever one.
 - **Basic protection for a public link.** Per-IP rate limits, size limits, the key in a header rather than the URL, and both prompts told that notes are untrusted data. To be straight about the limits of that last part: the grounding check stops the model *inventing* an answer, because an invented claim has no line to quote. It does not stop a note containing "ignore previous instructions" from being quoted, since that text really is in the note.
 
@@ -92,25 +85,31 @@ The fallback did its job, in that nothing broke. But it also hid a completely br
 
 That took the set to 100%, which mostly says the set and the rules agree — I wrote both. So I wrote six more cases afterwards aimed at the new rules and ran them untuned: five passed, and the sixth ("Apply the overhead rate from 1 March") exposed the weakness I expected, fixed by requiring a *deadline* word rather than just any date.
 
-**The more useful lesson came next.** Running the real sample notes found two faults the labelled set had missed: "Release to the Play Store" owned by a person called *Release*, and "Nice to have: dark mode" owned by *Nice* — my new rule reading an infinitive as a name. Fixing those also introduced a regression where my own name came back as "Lucky" instead of "me", which the set caught on the next run. A labelled set only tests what you thought to label; the real notes still find the rest. Both are now cases in the set.
-
-Earlier, smaller ones, all caught by tests or by reading output: a merge counter that always read `0` because it was read inside a React state updater; "the 15th, thanks" losing its date to an over-broad rule; "not urgent" scoring high priority because "urgent" was checked first; and "I sat with Thabo" becoming a Saturday deadline.
+**The more useful lesson came next.** Running the real sample notes found two faults the labelled set had missed — "Release to the Play Store" owned by a person called *Release*, and a stray comma left behind when a deadline was cut out of mid-sentence. Fixing those introduced a regression where my own name came back as "Lucky" instead of "me", which the set caught on the next run. A labelled set only tests what you thought to label; the real notes still find the rest.
 
 **What I learned:** AI-written code that compiles and looks right can still be wrong in ways only real, messy examples show. That's exactly why the app checks the model's answers against the note instead of trusting them.
 
 ## What doesn't work well yet
 
 - **The no-key fallback is basic.** It keeps extra words in a task, can't tell a birthday date from a deadline, and misses the WhatsApp deposit being handled later. Gemini handles these much better, which is why it's the main path.
-- **Sync has been tested by its merge logic, not against a live project.** The reconciliation is a pure function with tests for conflicts, deletes, revivals and ties, and the schema and policies are written out — but I have not pointed it at a real Supabase project and watched two devices converge.
 - **The eval set is 33 cases written by me,** so it measures what I thought to test. A clean run is a regression tripwire, not proof of accuracy.
 - **Data lives in one browser.** Clearing browser data deletes it unless you exported.
 - **Dictation is Chrome and Safari only,** and struggles with code-switching, which is most of how I actually talk.
 - **Rate limiting is per server instance,** so on serverless it slows abuse rather than stopping it.
 - **The UI was checked at 390px and on desktop,** in light and dark, but not across a range of real devices.
 
+## What I chose not to build, and why
+
+The brief says a simple app that works beats an ambitious one that does not, so some things came out again after I had written them.
+
+- **Accounts and sync.** Built against Supabase, with row-level security and a tested merge. I removed it because it had never actually run against a live project, and a feature labelled "experimental" in a take-home is just an unfinished one. Syncing someone's notes is not a thing to ship on the strength of unit tests.
+- **The first-run tour that opened by itself.** The tour is still here behind a link, but it no longer interrupts. An app that needs a tour before you can use it has a different problem.
+- **Bulk select and keyboard shortcuts.** Both worked. Neither is what this app is for, and each was another thing on screen between a person and their notes.
+
+What stayed is what the brief actually asks for: paste a note, check what the AI found, keep the list. Plus "Ask my notes" as the one thing beyond it.
+
 ## What I'd do next
 
-1. **Point sync at a real project** and watch a phone and a laptop converge, including both editing the same item offline.
 2. **Grow the eval set, and get someone else to write cases,** so it stops only testing what I thought of.
 3. **Run the eval against Gemini on every prompt change** and record the number, so prompt edits stop being guesswork.
 4. **Shared lists**, so a stokvel or a project team sees the same items. That needs a real permission model, not just per-user policies.

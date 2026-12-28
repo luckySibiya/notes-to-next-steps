@@ -6,7 +6,6 @@ import { EMPTY_STATE, loadState, newId, saveState, type AppState } from "@/lib/s
 import { mergeItems } from "@/lib/organise";
 import { fingerprint } from "@/lib/embed";
 import * as actions from "@/lib/actions";
-import { useSync } from "./useSync";
 import { Tour, TOUR_STEPS } from "./Tour";
 import { todayLocal } from "./components/shared";
 import { TodayView } from "./components/TodayView";
@@ -14,8 +13,6 @@ import { AddView } from "./components/AddView";
 import { ItemsView } from "./components/ItemsView";
 import { NotesView } from "./components/NotesView";
 import { AskView } from "./components/AskView";
-import { ShortcutHelp } from "./components/ShortcutHelp";
-import { AccountPanel } from "./components/AccountPanel";
 import { DataFooter } from "./components/DataFooter";
 
 type Tab = "today" | "add" | "items" | "notes" | "ask";
@@ -40,9 +37,6 @@ const TAB_ICONS: Record<Tab, ReactNode> = {
   ask: icon("M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16h.01"),
 };
 
-/** Set once the tour has been closed, so it only ever opens itself once. */
-const TOUR_SEEN = "notes-to-next-steps:tour-seen";
-
 /** One step back, with a label so the toast can say what it is undoing. */
 interface UndoStep {
   label: string;
@@ -56,22 +50,15 @@ export default function Home() {
   const [aiStatus, setAiStatus] = useState<{ ai: "gemini" | "rules"; model: string | null } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [undoStack, setUndoStack] = useState<UndoStep[]>([]);
-  const [showHelp, setShowHelp] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  // Set when the empty state offers to run a sample, so AddView knows to load one.
+  const [autoSample, setAutoSample] = useState(false);
   const today = todayLocal();
 
   useEffect(() => {
     const s = loadState();
     setState(s);
     setLoaded(true);
-    if (!s.notes.length) setTab("add");
-    // First visit only: no notes yet and the tour has never been closed. Wrapped
-    // because a blocked localStorage should not stop the app loading.
-    try {
-      if (!s.notes.length && !window.localStorage.getItem(TOUR_SEEN)) setTourOpen(true);
-    } catch {
-      /* storage unavailable; just skip the tour */
-    }
     fetch("/api/status").then((r) => r.json()).then(setAiStatus).catch(() => setAiStatus(null));
   }, []);
 
@@ -123,27 +110,15 @@ export default function Home() {
     apply(actions.toggleItem(state, item.id, today, new Date().toISOString(), () => newId("item")));
   }
   function deleteItem(id: string) {
-    apply(actions.removeItem(state, id, new Date().toISOString()));
+    apply(actions.removeItem(state, id));
   }
   function deleteNote(id: string) {
     const count = state.items.filter((i) => i.noteId === id).length;
     if (!window.confirm(`Delete this note and its ${count} action item${count === 1 ? "" : "s"}?`)) return;
-    apply(actions.removeNote(state, id, new Date().toISOString()));
-  }
-  function bulkUpdate(ids: Set<string>, patch: Partial<ActionItem>, label: string) {
-    apply(actions.bulkPatch(state, ids, patch, label));
-  }
-  function bulkDelete(ids: Set<string>) {
-    apply(actions.bulkRemove(state, ids, new Date().toISOString()));
-  }
-  function bulkComplete(ids: Set<string>) {
-    apply(actions.bulkComplete(state, ids, today, new Date().toISOString(), () => newId("item")));
+    apply(actions.removeNote(state, id));
   }
 
   const noteById = useMemo(() => new Map(state.notes.map((n) => [n.id, n])), [state.notes]);
-
-  const applyMerged = useCallback((next: AppState) => setState(next), []);
-  const sync = useSync(state, applyMerged);
 
   /**
    * Embeds any note whose text has no matching cached vector. Runs quietly in
@@ -177,56 +152,6 @@ export default function Home() {
       cancelled = true;
     };
   }, [loaded, state.notes, state.vectors]);
-
-  // Shortcuts are deliberately inert while typing, so "n" in a note stays an "n".
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) {
-        // cmd/ctrl+z is the one combination we do claim.
-        if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
-          e.preventDefault();
-          undo();
-        }
-        return;
-      }
-      const idx = TABS.findIndex(([k]) => k === tab);
-      switch (e.key) {
-        case "?":
-          e.preventDefault();
-          setShowHelp((v) => !v);
-          break;
-        case "Escape":
-          setShowHelp(false);
-          break;
-        case "n":
-          e.preventDefault();
-          setTab("add");
-          break;
-        case "/":
-          e.preventDefault();
-          setTab("items");
-          // The field only exists once the tab has rendered.
-          setTimeout(() => document.getElementById("f-q")?.focus(), 0);
-          break;
-        case "u":
-          e.preventDefault();
-          undo();
-          break;
-        default:
-          if (/^[1-5]$/.test(e.key)) {
-            e.preventDefault();
-            setTab(TABS[Number(e.key) - 1][0]);
-          } else if (idx >= 0 && (e.key === "[" || e.key === "]")) {
-            e.preventDefault();
-            setTab(TABS[(idx + (e.key === "]" ? 1 : -1) + TABS.length) % TABS.length][0]);
-          }
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [tab, state, undoStack]);
 
   return (
     <div className="wrap">
@@ -265,19 +190,12 @@ export default function Home() {
         )}
       </div>
 
-      {showHelp && <ShortcutHelp onClose={() => setShowHelp(false)} />}
-
       {tourOpen && (
         <Tour
           steps={TOUR_STEPS}
           setTab={setTab}
           onClose={() => {
             setTourOpen(false);
-            try {
-              window.localStorage.setItem(TOUR_SEEN, "1");
-            } catch {
-              /* nothing to remember it with; it will offer itself again */
-            }
             setTab(state.notes.length ? "today" : "add");
           }}
         />
@@ -313,7 +231,7 @@ export default function Home() {
       </nav>
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} tabIndex={-1}>
-        {tab === "today" && <TodayView state={state} today={today} noteById={noteById} onToggle={toggleDone} onUpdate={updateItem} goAdd={() => setTab("add")} goNotes={() => setTab("notes")} />}
+        {tab === "today" && <TodayView state={state} today={today} noteById={noteById} onToggle={toggleDone} onUpdate={updateItem} goAdd={() => setTab("add")} goNotes={() => setTab("notes")} onTrySample={() => { setAutoSample(true); setTab("add"); }} onTour={() => setTourOpen(true)} />}
         {tab === "add" && (
           <AddView
             state={state}
@@ -324,6 +242,8 @@ export default function Home() {
               return merged;
             }}
             goToday={() => setTab("today")}
+            autoSample={autoSample}
+            onSampleUsed={() => setAutoSample(false)}
           />
         )}
         {tab === "items" && (
@@ -334,16 +254,11 @@ export default function Home() {
             onToggle={toggleDone}
             onUpdate={updateItem}
             onDelete={deleteItem}
-            onBulkUpdate={bulkUpdate}
-            onBulkDelete={bulkDelete}
-            onBulkComplete={bulkComplete}
           />
         )}
         {tab === "notes" && <NotesView state={state} onDelete={deleteNote} />}
         {tab === "ask" && <AskView state={state} today={today} noteById={noteById} />}
       </div>
-
-      <AccountPanel sync={sync} />
 
       <DataFooter state={state} setState={setState} onReplayTour={() => setTourOpen(true)} />
     </div>

@@ -25,20 +25,19 @@ function state(over: Partial<AppState> = {}): AppState {
 }
 
 describe("deleting one item", () => {
-  it("removes it and leaves a tombstone so other devices learn about it", () => {
-    const { state: next, undoLabel } = a.removeItem(state(), "i1", AT);
+  it("removes it", () => {
+    const { state: next, undoLabel } = a.removeItem(state(), "i1");
     expect(next.items).toEqual([]);
-    expect(next.tombstones?.i1).toEqual({ kind: "item", at: AT });
     expect(undoLabel).toBe("Deleted an item");
   });
 
   it("leaves the note alone", () => {
-    expect(a.removeItem(state(), "i1", AT).state.notes).toHaveLength(1);
+    expect(a.removeItem(state(), "i1").state.notes).toHaveLength(1);
   });
 
   it("does nothing, and offers no undo, for an id that isn't there", () => {
     const before = state();
-    const { state: next, undoLabel } = a.removeItem(before, "nope", AT);
+    const { state: next, undoLabel } = a.removeItem(before, "nope");
     expect(next).toBe(before);
     expect(undoLabel).toBeNull();
   });
@@ -51,73 +50,22 @@ describe("deleting a note", () => {
   });
 
   it("takes its items with it and leaves other notes untouched", () => {
-    const { state: next } = a.removeNote(start, "n1", AT);
+    const { state: next } = a.removeNote(start, "n1");
     expect(next.notes.map((n) => n.id)).toEqual(["n2"]);
+    // The surviving note keeps its own item.
     expect(next.items.map((i) => i.id)).toEqual(["i3"]);
   });
 
-  it("tombstones the note and every item it owned", () => {
-    const { state: next } = a.removeNote(start, "n1", AT);
-    expect(next.tombstones?.n1).toEqual({ kind: "note", at: AT });
-    expect(next.tombstones?.i1).toEqual({ kind: "item", at: AT });
-    expect(next.tombstones?.i2).toEqual({ kind: "item", at: AT });
-    // The surviving note's item must not be marked deleted.
-    expect(next.tombstones?.i3).toBeUndefined();
-  });
 
   it("counts the items in the undo label, so the toast is honest", () => {
-    expect(a.removeNote(start, "n1", AT).undoLabel).toBe("Deleted a note and 2 items");
-    expect(a.removeNote(start, "n2", AT).undoLabel).toBe("Deleted a note and 1 item");
+    expect(a.removeNote(start, "n1").undoLabel).toBe("Deleted a note and 2 items");
+    expect(a.removeNote(start, "n2").undoLabel).toBe("Deleted a note and 1 item");
   });
 
   it("does nothing for a note that isn't there", () => {
-    const { state: next, undoLabel } = a.removeNote(start, "gone", AT);
+    const { state: next, undoLabel } = a.removeNote(start, "gone");
     expect(next).toBe(start);
     expect(undoLabel).toBeNull();
-  });
-});
-
-describe("bulk changes", () => {
-  const start = state({ items: [item(), item({ id: "i2" }), item({ id: "i3" })] });
-
-  it("deletes only the selected items", () => {
-    const { state: next } = a.bulkRemove(start, new Set(["i1", "i3"]), AT);
-    expect(next.items.map((i) => i.id)).toEqual(["i2"]);
-    expect(Object.keys(next.tombstones ?? {}).sort()).toEqual(["i1", "i3"]);
-  });
-
-  it("patches only the selected items", () => {
-    const { state: next } = a.bulkPatch(start, new Set(["i2"]), { priority: "high" }, "Changed priority");
-    expect(next.items.find((i) => i.id === "i2")?.priority).toBe("high");
-    expect(next.items.find((i) => i.id === "i1")?.priority).toBe("medium");
-  });
-
-  it("refuses to do anything with an empty selection", () => {
-    expect(a.bulkRemove(start, new Set(), AT).state).toBe(start);
-    expect(a.bulkPatch(start, new Set(), { priority: "high" }, "x").state).toBe(start);
-    expect(a.bulkComplete(start, new Set(), TODAY, AT, () => "x").state).toBe(start);
-  });
-
-  it("completes a selection without double-completing what is already done", () => {
-    const mixed = state({ items: [item(), item({ id: "i2", status: "done", completedAt: AT })] });
-    const { state: next } = a.bulkComplete(mixed, new Set(["i1", "i2"]), TODAY, AT, () => "new");
-    expect(next.items.filter((i) => i.status === "done")).toHaveLength(2);
-    // Nothing was spawned, so the count is unchanged.
-    expect(next.items).toHaveLength(2);
-  });
-
-  it("rolls each repeating item in the selection forward exactly once", () => {
-    let n = 0;
-    const repeating = state({
-      items: [
-        item({ repeat: { every: 1, unit: "month" } }),
-        item({ id: "i2", repeat: { every: 1, unit: "month" } }),
-      ],
-    });
-    const { state: next } = a.bulkComplete(repeating, new Set(["i1", "i2"]), TODAY, AT, () => `new${++n}`);
-    expect(next.items.filter((i) => i.status === "done")).toHaveLength(2);
-    expect(next.items.filter((i) => i.status === "open")).toHaveLength(2);
-    expect(next.items.filter((i) => i.dueDate === "2027-02-10")).toHaveLength(2);
   });
 });
 
@@ -163,23 +111,23 @@ describe("saving a note", () => {
 
 describe("clear all", () => {
   it("empties notes and items but keeps the name", () => {
-    const { state: next, undoLabel } = a.clearAll(state({ myName: "Lucky" }), AT);
+    const { state: next, undoLabel } = a.clearAll(state({ myName: "Lucky" }));
     expect(next.notes).toEqual([]);
     expect(next.items).toEqual([]);
     expect(next.myName).toBe("Lucky");
     expect(undoLabel).toBe("Deleted 1 note and 1 item");
   });
 
-  it("tombstones everything it removed", () => {
-    const { state: next } = a.clearAll(state(), AT);
-    expect(Object.keys(next.tombstones ?? {}).sort()).toEqual(["i1", "n1"]);
+  it("drops the cached embeddings too, since the notes they describe are gone", () => {
+    const withVectors = state({ vectors: { n1: { fp: "x", v: [1, 2] } } });
+    expect(a.clearAll(withVectors).state.vectors).toEqual({});
   });
 });
 
 describe("undo restores exactly what was there", () => {
   it("round-trips a note deletion", () => {
     const before = state({ notes: [note(), note({ id: "n2" })], items: [item(), item({ id: "i2", noteId: "n2" })] });
-    const { state: after } = a.removeNote(before, "n1", AT);
+    const { state: after } = a.removeNote(before, "n1");
     expect(after.notes).toHaveLength(1);
     // The page keeps the previous state and puts it back; this is that contract.
     expect(before.notes).toHaveLength(2);
@@ -189,11 +137,10 @@ describe("undo restores exactly what was there", () => {
   it("never mutates the state it was given", () => {
     const before = state({ items: [item(), item({ id: "i2" })] });
     const snapshot = JSON.stringify(before);
-    a.removeItem(before, "i1", AT);
-    a.bulkRemove(before, new Set(["i1", "i2"]), AT);
-    a.removeNote(before, "n1", AT);
-    a.clearAll(before, AT);
-    a.bulkPatch(before, new Set(["i1"]), { priority: "high" }, "x");
+    a.removeItem(before, "i1");
+    a.removeNote(before, "n1");
+    a.clearAll(before);
+    a.updateItem(before, "i1", { priority: "high" });
     expect(JSON.stringify(before)).toBe(snapshot);
   });
 });

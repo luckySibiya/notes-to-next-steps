@@ -9,10 +9,10 @@ import { BUCKET_LABELS, BUCKET_ORDER, bucketOf, ownersOf, planDay, projectsOf, s
 import { FLAG_TEXT, FLAG_SHORT, ItemList, ownerLabel, todayLocal, type Selection } from "./shared";
 
 export function TodayView({
-  state, today, noteById, onToggle, onUpdate, goAdd, goNotes,
+  state, today, noteById, onToggle, onUpdate, goAdd, goNotes, onTrySample, onTour,
 }: {
   state: AppState; today: string; noteById: Map<string, Note>;
-  onToggle: (i: ActionItem) => void; onUpdate: (id: string, p: Partial<ActionItem>) => void; goAdd: () => void; goNotes: () => void;
+  onToggle: (i: ActionItem) => void; onUpdate: (id: string, p: Partial<ActionItem>) => void; goAdd: () => void; goNotes: () => void; onTrySample: () => void; onTour: () => void;
 }) {
   const plan = planDay(state.items, today);
   const open = state.items.filter((i) => i.status === "open");
@@ -21,20 +21,37 @@ export function TodayView({
   const doneThisWeek = state.items.filter((i) => i.status === "done" && i.completedAt && Date.now() - Date.parse(i.completedAt) < 7 * 86_400_000).length;
 
   if (!state.items.length) {
-    // Two different situations, and telling someone to "add your first notes"
-    // when they have just added one reads as though it was lost.
     const noteCount = state.notes.length;
+    // A genuine first run gets an invitation rather than an empty box. The tour
+    // is offered here instead of opening itself, so the first thing someone
+    // sees is the app, not a dialog over it.
+    if (!noteCount) {
+      return (
+        <div className="panel first-run">
+          <h2>Turn messy notes into a to-do list</h2>
+          <p>
+            Paste a meeting note, a voice note you typed up, or a WhatsApp export. You get a summary and a list of
+            tasks with owners and dates, and you check it before anything is saved.
+          </p>
+          <div className="actions">
+            <button className="primary" onClick={onTrySample}>Try it with a sample note</button>
+            <button onClick={goAdd}>Paste your own notes</button>
+          </div>
+          <p className="muted">
+            New here? <button className="link" onClick={onTour}>Take the 30-second tour</button>
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="panel">
-        <h2>{noteCount ? "No action items yet" : "Nothing here yet"}</h2>
+        <h2>No action items yet</h2>
         <p className="empty">
-          {noteCount
-            ? `Your ${noteCount === 1 ? "note is" : `${noteCount} notes are`} saved — ${noteCount === 1 ? "it" : "they"} just didn't contain anything to do. Today's plan fills up as soon as a note has a task in it.`
-            : "Add your first notes and your plan for the day will appear here."}
+          {`Your ${noteCount === 1 ? "note is" : `${noteCount} notes are`} saved — ${noteCount === 1 ? "it" : "they"} just didn't contain anything to do. Today's plan fills up as soon as a note has a task in it.`}
         </p>
         <div className="actions">
           <button className="primary" onClick={goAdd}>Add notes</button>
-          {noteCount > 0 && <button className="link" onClick={goNotes}>See saved notes</button>}
+          <button className="link" onClick={goNotes}>See saved notes</button>
         </div>
       </div>
     );

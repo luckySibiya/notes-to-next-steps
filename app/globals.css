@@ -414,3 +414,50 @@ footer.foot button { font-size: 13px; min-height: 34px; padding: 5px 12px; }
    not break in the middle of a date. */
 @media (hover: none) { .keyboard-only { display: none; } }
 .note-meta { white-space: nowrap; }
+
+/* The first thing a new visitor sees: an invitation, not an empty box. */
+.panel.first-run { padding: 28px; }
+.panel.first-run h2 { font-size: 21px; margin-bottom: 8px; }
+.panel.first-run > p { max-width: 54ch; margin: 0 0 18px; color: var(--muted); line-height: 1.6; }
+.panel.first-run .actions { margin-bottom: 14px; }
+.panel.first-run p.muted { margin: 0; }
+
+/* Placeholder rows while the model reads, so the wait has a shape. */
+ul.skeleton { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+ul.skeleton li { height: 15px; border-radius: 4px; background: var(--chip); animation: skeleton 1.4s ease-in-out infinite; }
+ul.skeleton li:nth-child(2) { width: 82%; animation-delay: 0.12s; }
+ul.skeleton li:nth-child(3) { width: 63%; animation-delay: 0.24s; }
+@keyframes skeleton { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { ul.skeleton li { animation: none; opacity: 0.7; } }
+
+/* The filter button only exists on a phone; on a laptop the row is always open. */
+.filter-toggle { display: none; }
+@media (max-width: 640px) {
+  .filter-toggle { display: inline-flex; width: 100%; justify-content: center; }
+  .row.filters { display: none; }
+  .row.filters.open { display: grid; margin-top: 12px; }
+  /* Two to a line rather than one, so the panel stays short. */
+  .row.filters.open { grid-template-columns: 1fr 1fr; }
+  .row.filters.open > div:last-child { grid-column: 1 / -1; }
+}
+
+/* The task is the control: tapping it opens owner, date, priority and delete.
+   A dropdown and a Delete link on every single row was most of the visual
+   noise, and worst on a phone where they crowd the task itself. */
+.task-button {
+  display: block; width: 100%; text-align: left; background: none; border: none;
+  padding: 0; min-height: 0; font: inherit; font-weight: 500; color: inherit; cursor: pointer;
+}
+.task-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+ul.items li.done .task-button { text-decoration: line-through; color: var(--muted); }
+.row-edit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.row-edit select, .row-edit input { width: auto; flex: 0 1 auto; font-size: 16px; }
+@media (max-width: 640px) { .row-edit > * { flex: 1 1 calc(50% - 4px); } }
+
+/* Review screen on a phone: task on its own line, owner and date paired,
+   priority under them. Four inputs across a 375px screen was unusable. */
+@media (max-width: 640px) {
+  .review-edit { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .review-edit > :first-child { grid-column: 1 / -1; }
+  .review-edit > :nth-child(4) { grid-column: 1 / -1; }
+}
