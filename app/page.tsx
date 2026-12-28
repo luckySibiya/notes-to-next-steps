@@ -266,9 +266,17 @@ export default function Home() {
   return (
     <div className="wrap">
       <header className="top">
-        <div>
-          <h1>Notes to Next Steps</h1>
-          <p>Paste messy notes. Get a summary and action items. Keep every task in one place.</p>
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 7h9M5 12h6M5 17h5" />
+              <path d="m14 15 2.5 2.5L21 12" />
+            </svg>
+          </span>
+          <div>
+            <h1>Notes to Next Steps</h1>
+            <p>Paste messy notes. Get a summary and action items. Keep every task in one place.</p>
+          </div>
         </div>
         <div className="who">
           <label htmlFor="myname" className="sr-only">Your name</label>
@@ -281,7 +289,7 @@ export default function Home() {
             title="Tasks for this name count as yours in Today's plan"
           />
           {aiStatus && (
-            <span className="chip" title={aiStatus.ai === "gemini" ? "Notes are read by Gemini, then checked" : "No AI key set: using the built-in rules"}>
+            <span className={`chip ai-status ${aiStatus.ai === "gemini" ? "on" : "off"}`} title={aiStatus.ai === "gemini" ? "Notes are read by Gemini, then checked" : "No AI key set: using the built-in rules"}>
               {aiStatus.ai === "gemini" ? `AI: ${aiStatus.model}` : "AI off: rules"}
             </span>
           )}
@@ -891,7 +899,7 @@ function ItemsView({
       {!filtered.length && <p className="empty">No items match.</p>}
       {groups.map(([label, list]) => (
         <div className="panel" key={label}>
-          <h2>{label} <span className="muted">({list.length})</span></h2>
+          <h2>{label} <span className="muted">{list.length}</span></h2>
           <ItemList
             items={list} today={today} myName={state.myName} noteById={noteById}
             onToggle={onToggle} onUpdate={onUpdate} onDelete={onDelete} empty=""
