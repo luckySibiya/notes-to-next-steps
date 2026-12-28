@@ -4,7 +4,7 @@ An AI organiser for the notes I actually take: meeting notes, voice notes I reco
 
 Built by Lucky Sibiya for The Innoverse Junior Developer mini project.
 
-**Live demo:** _add your Vercel link here_
+**Live demo:** https://notes-to-next-steps-self.vercel.app
 
 ## What it does
 
