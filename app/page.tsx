@@ -279,9 +279,7 @@ export default function Home() {
     <div className="wrap">
       <header className="top">
         <div className="masthead">
-          <h1>
-            Notes <span className="to">to</span> <em>Next Steps</em>
-          </h1>
+          <h1>Notes</h1>
           <p className="dateline" suppressHydrationWarning>{new Date(`${today}T12:00:00`).toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
         <p className="tagline">Paste messy notes. Get a summary and action items. Keep every task in one place.</p>
