@@ -24,7 +24,7 @@ const TABS: Array<[Tab, string]> = [
   ["today", "Today"],
   ["add", "Add notes"],
   ["items", "All items"],
-  ["notes", "Notes"],
+  ["notes", "Saved notes"],
   ["ask", "Ask my notes"],
 ];
 

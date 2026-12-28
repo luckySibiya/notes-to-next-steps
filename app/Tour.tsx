@@ -108,9 +108,30 @@ export function Tour({ steps, onClose, setTab }: { steps: TourStep[]; onClose: (
       el?.scrollIntoView({ block: "center", behavior: "auto" });
       raf = requestAnimationFrame(measure);
     });
+    // A step that switches tab re-renders the whole panel underneath, which can
+    // settle after those two frames and move the target without firing scroll.
+    // Two late passes cost nothing and catch it.
+    const settle = [setTimeout(measure, 140), setTimeout(measure, 320)];
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
+    // The three faces load with display:swap, so layout shifts once they arrive.
+    // Measuring before that leaves the outline cutting through the element it
+    // is supposed to be framing.
+    let live = true;
+    if (typeof document !== "undefined" && "fonts" in document) {
+      document.fonts.ready.then(() => {
+        if (live) measure();
+      });
+    }
+    // Anything that resizes the target itself — a textarea growing, a panel
+    // opening — moves it without firing resize or scroll.
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => measure()) : null;
+    const watched = step?.target ? document.querySelector(step.target) : null;
+    if (ro && watched) ro.observe(watched);
     return () => {
+      live = false;
+      settle.forEach(clearTimeout);
+      ro?.disconnect();
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
@@ -149,7 +170,10 @@ export function Tour({ steps, onClose, setTab }: { steps: TourStep[]; onClose: (
   }, [index]);
 
   useEffect(() => {
-    if (placed) cardRef.current?.focus();
+    // preventScroll matters: focusing without it scrolls the page to reveal the
+    // card, which moves the element the spotlight was just measured against and
+    // leaves the outline floating about 100px above its target.
+    if (placed) cardRef.current?.focus({ preventScroll: true });
   }, [placed, index]);
 
   useEffect(() => {

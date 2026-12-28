@@ -12,7 +12,14 @@ export function DataFooter({ state, setState, onReplayTour }: { state: AppState;
   const daysAgo = state.lastExportedAt
     ? Math.floor((Date.now() - Date.parse(state.lastExportedAt)) / 86_400_000)
     : Infinity;
-  const staleBackup = state.notes.length > 0 && daysAgo >= 7;
+  // How long the oldest note has existed. Without this the warning fires the
+  // moment a first note is saved, which tells someone their brand new note is
+  // already at risk and reads as nagging rather than useful.
+  const oldestNoteAgeDays = state.notes.length
+    ? Math.floor((Date.now() - Math.min(...state.notes.map((n) => Date.parse(n.createdAt) || Date.now()))) / 86_400_000)
+    : 0;
+  const unbackedFor = Math.min(daysAgo, oldestNoteAgeDays);
+  const staleBackup = state.notes.length > 0 && unbackedFor >= 7;
   const [msg, setMsg] = useState<string | null>(null);
 
   /** Hands the browser a file. Shared by the JSON backup and the calendar export. */
@@ -64,7 +71,7 @@ export function DataFooter({ state, setState, onReplayTour }: { state: AppState;
           <span>
             {state.lastExportedAt
               ? `Last backup was ${daysAgo} days ago. These notes live only in this browser — clearing its data deletes them.`
-              : "You haven't backed these notes up. They live only in this browser, so clearing its data deletes them."}
+              : `You haven't backed up in the ${unbackedFor} days these notes have been here. They live only in this browser, so clearing its data deletes them.`}
           </span>
           <button className="link" onClick={exportData}>Download a backup</button>
         </div>
@@ -73,7 +80,7 @@ export function DataFooter({ state, setState, onReplayTour }: { state: AppState;
       <span>
           Your notes are saved in this browser only.
           {state.notes.length > 0 && (
-            <> {state.lastExportedAt ? `Backed up ${daysAgo === 0 ? "today" : daysAgo === 1 ? "yesterday" : `${daysAgo} days ago`}.` : "Never backed up."}</>
+            <> {state.lastExportedAt ? `Backed up ${daysAgo === 0 ? "today" : daysAgo === 1 ? "yesterday" : `${daysAgo} days ago`}.` : oldestNoteAgeDays >= 7 ? "Never backed up." : ""}</>
           )}
         </span>
       <button className="link" onClick={onReplayTour}>Show the tour</button>

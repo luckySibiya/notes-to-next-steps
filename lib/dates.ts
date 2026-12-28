@@ -199,3 +199,10 @@ export function formatDue(iso: string | null, todayISO: string): string {
   if (diff < 0) return `${label} (${-diff} days late)`;
   return label;
 }
+
+/** "Mon, 4 Jan" — a plain calendar date, with no relative wording. */
+export function formatDate(iso: string): string {
+  if (!isValidISO(iso)) return iso;
+  const d = parseISO(iso);
+  return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]}, ${d.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]}`;
+}

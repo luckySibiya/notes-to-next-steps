@@ -409,3 +409,8 @@ footer.foot button { font-size: 13px; min-height: 34px; padding: 5px 12px; }
 .tour-block { position: fixed; inset: 0; z-index: 69; background: transparent; }
 .notice.backup-nag { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 20px; }
 .notice.backup-nag button.link { color: inherit; font-weight: 600; text-decoration: underline; }
+
+/* Keyboard hints mean nothing on a touch screen, and the Notes meta line should
+   not break in the middle of a date. */
+@media (hover: none) { .keyboard-only { display: none; } }
+.note-meta { white-space: nowrap; }

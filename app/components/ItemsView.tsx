@@ -162,7 +162,7 @@ export function ItemsView({
         ) : (
           <button onClick={() => setSelectMode(true)} disabled={!filtered.length}>Select items</button>
         )}
-        <span className="muted">Press ? for shortcuts</span>
+        <span className="muted keyboard-only">Press ? for shortcuts</span>
       </div>
 
       {selectMode && selected.size > 0 && (
